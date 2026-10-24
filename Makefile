@@ -1,0 +1,51 @@
+# Common development tasks. Run `make help` for the list.
+.DEFAULT_GOAL := help
+BACKEND := cd backend &&
+FRONTEND := cd frontend &&
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
+
+install: ## Install backend and frontend dependencies
+	$(BACKEND) uv sync
+	$(FRONTEND) npm ci
+
+services: ## Start Postgres and Redis in Docker
+	docker compose up -d db redis
+
+migrate: ## Apply database migrations
+	$(BACKEND) uv run alembic upgrade head
+
+migration: ## Create a migration from model changes: make migration m="add stores table"
+	$(BACKEND) uv run alembic revision --autogenerate -m "$(m)"
+
+seed: ## Load the demo catalog and today's demand curves
+	$(BACKEND) uv run python -m clearance.scripts.seed
+
+api: ## Run the API with auto-reload on :8000
+	$(BACKEND) uv run uvicorn clearance.main:app --reload
+
+worker: ## Run a Celery worker and scheduler
+	$(BACKEND) uv run celery -A clearance.workers.celery_app worker -B --loglevel=info
+
+web: ## Run the frontend dev server on :5173 (proxies /api to :8000)
+	$(FRONTEND) npm run dev
+
+api-client: ## Regenerate the typed frontend client after changing the API
+	$(BACKEND) uv run python -m clearance.scripts.export_openapi > ../frontend/openapi.json
+	$(FRONTEND) npm run gen:api
+
+lint: ## Lint and type-check everything
+	$(BACKEND) uv run ruff check . && uv run ruff format --check . && uv run pyright
+	$(FRONTEND) npm run typecheck
+
+format: ## Format the backend code
+	$(BACKEND) uv run ruff format . && uv run ruff check --fix .
+
+test: ## Run backend tests (API tests need CLEARANCE_TEST_DATABASE_URL)
+	$(BACKEND) uv run pytest
+
+image: ## Build the Docker image locally
+	docker build -t clearance-pricing:local .
+
+.PHONY: help install services migrate migration seed api worker web api-client lint format test image

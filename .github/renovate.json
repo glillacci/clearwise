@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/London",
+  "minimumReleaseAge": "14 days",
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "Batch non-major updates into one PR per ecosystem",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "non-major ({{manager}})",
+      "groupSlug": "non-major-{{manager}}"
+    }
+  ]
+}

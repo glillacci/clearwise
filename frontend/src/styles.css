@@ -1,0 +1,162 @@
+/* Design tokens. The reduction label is the one bold element; everything else stays quiet. */
+:root {
+  --paper: #f6f7f5;
+  --surface: #ffffff;
+  --ink: #1b2430;
+  --muted: #5b6675;
+  --line: #d9dde2;
+  --sticker: #ffd60a;
+  --sticker-ink: #1b2430;
+  --go: #1e6b4f;
+  --go-ink: #ffffff;
+  --danger: #b3261e;
+  --radius: 6px;
+  --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12171e;
+    --surface: #1a212b;
+    --ink: #e8ebef;
+    --muted: #9aa4b2;
+    --line: #2d3644;
+    --go: #3fa37c;
+    --go-ink: #0c1a14;
+    --danger: #f2867e;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+h2 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
+
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.pad { padding: 1rem; }
+
+/* Shell */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  background: var(--ink);
+  color: var(--paper);
+}
+.brand { color: inherit; font-weight: 700; text-decoration: none; }
+.topbar-meta { opacity: 0.8; white-space: nowrap; }
+.dev-switch { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
+.dev-switch select { font: inherit; min-height: 36px; padding: 0.25rem 0.5rem; max-width: 12rem; }
+@media (max-width: 30rem) {
+  .dev-switch > span { display: none; }
+}
+
+/* Form controls */
+.field { display: grid; gap: 0.25rem; }
+.field > span { font-size: 0.875rem; color: var(--muted); }
+.field.inline { display: flex; align-items: center; gap: 0.5rem; }
+input, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  min-height: 48px;
+}
+.field.inline input, .field.inline select { min-height: 40px; padding: 0.5rem; }
+
+button {
+  font: inherit;
+  min-height: 48px;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--go); border-color: var(--go); color: var(--go-ink); font-weight: 700; }
+button.wide { width: 100%; }
+button.link { border: 0; background: none; min-height: auto; padding: 0; text-decoration: underline; color: var(--ink); }
+
+/* Store: single column, thumb-friendly */
+.store { max-width: 32rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1.25rem; }
+.round-bar { display: flex; justify-content: space-between; align-items: center; }
+.search { display: grid; gap: 0.75rem; }
+.results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.results li + li { border-top: 1px solid var(--line); }
+.results button { width: 100%; display: flex; justify-content: space-between; border: 0; border-radius: 0; text-align: left; }
+.stock-form { display: grid; gap: 1rem; }
+.chosen { display: grid; gap: 0.125rem; grid-template-columns: 1fr auto; }
+.chosen .muted { grid-column: 1; }
+.chosen .link { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+/* The reduction label: modelled on the stickers colleagues apply on the shop floor */
+.recommendation { display: grid; gap: 1rem; }
+.label {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  background: var(--sticker);
+  color: var(--sticker-ink);
+  border-radius: 4px;
+  transform: rotate(-1deg);
+}
+.label-none { background: var(--surface); color: var(--ink); border: 2px dashed var(--line); transform: none; }
+.label-product { font-size: 0.9375rem; }
+.label-price { font-size: clamp(2.75rem, 14vw, 4rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; }
+.label-was { font-size: 0.9375rem; }
+.note { margin: 0; padding: 0.75rem; border-left: 3px solid var(--muted); background: var(--surface); }
+.plan summary { cursor: pointer; padding: 0.5rem 0; }
+.plan ol, .plan-list { list-style: none; margin: 0; padding: 0; }
+.plan li, .plan-list li { display: flex; justify-content: space-between; padding: 0.375rem 0; border-bottom: 1px solid var(--line); }
+.actions { display: grid; gap: 0.5rem; }
+.override { display: grid; gap: 1rem; }
+.done ul { list-style: none; margin: 0; padding: 0; }
+.done li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+
+/* Central review: desktop first, wide content scrolls inside its own container */
+.review { padding: 1.5rem; display: grid; gap: 1.25rem; max-width: 80rem; margin: 0 auto; }
+.figures dl { display: flex; flex-wrap: wrap; gap: 2rem; margin: 0; }
+.figures dt { color: var(--muted); font-size: 0.875rem; }
+.figures dd { margin: 0; font-size: 1.75rem; font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; }
+.review-body { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 60rem) {
+  .review-body:has(.detail) { grid-template-columns: minmax(0, 1fr) 22rem; }
+}
+.table-wrap { align-self: start; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 0.875rem; color: var(--muted); font-weight: 400; }
+td.num, th.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tbody tr.selected { background: var(--paper); }
+.pager { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem; }
+.pager button { min-height: 40px; }
+.detail { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; align-self: start; }
+.detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+

@@ -1,0 +1,9 @@
+{
+  "name": "Clearance pricing",
+  "short_name": "Reductions",
+  "start_url": "/store",
+  "display": "standalone",
+  "background_color": "#f6f7f5",
+  "theme_color": "#1b2430",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,72 @@
+# Everything a small shop needs on one machine: `docker compose up -d`.
+# To run a published image instead of building locally:
+#   CLEARANCE_IMAGE=ghcr.io/<owner>/<repo>:latest docker compose up -d --no-build
+
+x-app: &app
+  image: ${CLEARANCE_IMAGE:-clearance-pricing:local}
+  build: .
+  restart: unless-stopped
+  environment: &app-env
+    CLEARANCE_ENVIRONMENT: ${CLEARANCE_ENVIRONMENT:-development}
+    CLEARANCE_DEV_AUTH: ${CLEARANCE_DEV_AUTH:-true}
+    CLEARANCE_DATABASE_URL: postgresql+psycopg://clearance:${POSTGRES_PASSWORD:-clearance}@db:5432/clearance
+    CLEARANCE_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clearance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clearance}
+      POSTGRES_DB: clearance
+    volumes: [db-data:/var/lib/postgresql/data]
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clearance"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+
+  api:
+    <<: *app
+    ports: ["${API_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "clearance.workers.celery_app", "worker", "--loglevel=info"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "clearance.workers.celery_app", "beat", "--loglevel=info",
+              "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  db-data:

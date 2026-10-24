@@ -1,0 +1,177 @@
+# Pull requests: lint, type-check, test, and check the image builds.
+# Merges to main: the same checks, then publish the image as `edge` and `sha-<commit>`.
+# Version tags (v1.2.3): publish `1.2.3`, `1.2` and `latest`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clearance
+          POSTGRES_PASSWORD: clearance
+          POSTGRES_DB: clearance
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clearance"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      CLEARANCE_DATABASE_URL: postgresql+psycopg://clearance:clearance@localhost:5432/clearance
+      CLEARANCE_TEST_DATABASE_URL: postgresql+psycopg://clearance:clearance@localhost:5432/clearance_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.0"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Type-check
+        run: uv run pyright
+      - name: Create test database
+        run: PGPASSWORD=clearance psql -h localhost -U clearance -c "CREATE DATABASE clearance_test"
+      - name: Test
+        run: uv run pytest
+      - name: Migrations apply cleanly
+        run: uv run alembic upgrade head
+      - name: Migrations match the models
+        run: uv run alembic check
+      - name: OpenAPI schema is up to date
+        run: |
+          uv run python -m clearance.scripts.export_openapi > ../frontend/openapi.json
+          git diff --exit-code -- ../frontend/openapi.json || {
+            echo "::error::frontend/openapi.json is stale. Run 'make api-client' and commit."
+            exit 1
+          }
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Generated API client is up to date
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts || {
+            echo "::error::src/api/schema.d.ts is stale. Run 'make api-client' and commit."
+            exit 1
+          }
+      - name: Type-check and build
+        run: npm run build
+
+  image:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to GitHub Container Registry
+      id-token: write # keyless image signing with Cosign
+      security-events: write # vulnerability scan results in the Security tab
+    env:
+      PUBLISH: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image name (registry names must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=edge,branch=main
+            type=sha,format=long
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+
+      # Pull requests: single-platform build, loaded locally so it can be scanned.
+      - name: Build (pull request)
+        if: env.PUBLISH != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}:pr
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Main and tags: multi-platform build with SBOM and provenance, pushed to GHCR.
+      - name: Build and push
+        id: push
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan for vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.PUBLISH == 'true' && format('{0}@{1}', env.IMAGE, steps.push.outputs.digest) || format('{0}:pr', env.IMAGE) }}
+          format: sarif
+          output: trivy.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('trivy.sarif') != ''
+        with:
+          sarif_file: trivy.sarif
+
+      - uses: sigstore/cosign-installer@v3
+        if: env.PUBLISH == 'true'
+
+      - name: Sign the image
+        if: env.PUBLISH == 'true'
+        run: cosign sign --yes "${IMAGE}@${{ steps.push.outputs.digest }}"
