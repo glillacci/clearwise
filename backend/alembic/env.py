@@ -3,9 +3,9 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from clearance.config import get_settings
-from clearance.db import models  # noqa: F401  (registers tables on Base.metadata)
-from clearance.db.base import Base
+from clearwise.config import get_settings
+from clearwise.db import models  # noqa: F401  (registers tables on Base.metadata)
+from clearwise.db.base import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

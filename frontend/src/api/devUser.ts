@@ -1,9 +1,9 @@
-// Development-only identity. The backend trusts these headers while CLEARANCE_DEV_AUTH is on.
+// Development-only identity. The backend trusts these headers while CLEARWISE_DEV_AUTH is on.
 // TODO(auth): replace with an OIDC login (e.g. oidc-client-ts) and send a bearer token instead.
 
 export type DevUser = { userId: string; role: "store" | "central"; storeId?: string };
 
-const KEY = "clearance.devUser";
+const KEY = "clearwise.devUser";
 
 export const DEV_USERS: DevUser[] = [
   { userId: "colleague-1", role: "store", storeId: "store-001" },

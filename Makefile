@@ -20,19 +20,19 @@ migration: ## Create a migration from model changes: make migration m="add store
 	$(BACKEND) uv run alembic revision --autogenerate -m "$(m)"
 
 seed: ## Load the demo catalog and today's demand curves
-	$(BACKEND) uv run python -m clearance.scripts.seed
+	$(BACKEND) uv run python -m clearwise.scripts.seed
 
 api: ## Run the API with auto-reload on :8000
-	$(BACKEND) uv run uvicorn clearance.main:app --reload
+	$(BACKEND) uv run uvicorn clearwise.main:app --reload
 
 worker: ## Run a Celery worker and scheduler
-	$(BACKEND) uv run celery -A clearance.workers.celery_app worker -B --loglevel=info
+	$(BACKEND) uv run celery -A clearwise.workers.celery_app worker -B --loglevel=info
 
 web: ## Run the frontend dev server on :5173 (proxies /api to :8000)
 	$(FRONTEND) npm run dev
 
 api-client: ## Regenerate the typed frontend client after changing the API
-	$(BACKEND) uv run python -m clearance.scripts.export_openapi > ../frontend/openapi.json
+	$(BACKEND) uv run python -m clearwise.scripts.export_openapi > ../frontend/openapi.json
 	$(FRONTEND) npm run gen:api
 
 lint: ## Lint and type-check everything
@@ -42,10 +42,10 @@ lint: ## Lint and type-check everything
 format: ## Format the backend code
 	$(BACKEND) uv run ruff format . && uv run ruff check --fix .
 
-test: ## Run backend tests (API tests need CLEARANCE_TEST_DATABASE_URL)
+test: ## Run backend tests (API tests need CLEARWISE_TEST_DATABASE_URL)
 	$(BACKEND) uv run pytest
 
 image: ## Build the Docker image locally
-	docker build -t clearance-pricing:local .
+	docker build -t clearwise:local .
 
 .PHONY: help install services migrate migration seed api worker web api-client lint format test image

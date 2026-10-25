@@ -5,11 +5,11 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from clearance.cache.curves import InMemoryCurveStore
-from clearance.config import get_settings
-from clearance.db.models import Product
-from clearance.domain.demand import DemandCurve, ProductFeatures
-from clearance.models.reference import ReferenceDemandModel
+from clearwise.cache.curves import InMemoryCurveStore
+from clearwise.config import get_settings
+from clearwise.db.models import Product
+from clearwise.domain.demand import DemandCurve, ProductFeatures
+from clearwise.models.reference import ReferenceDemandModel
 from tests.helpers import as_central, as_store
 
 

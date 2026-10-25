@@ -1,4 +1,4 @@
-"""Shared fixtures. API tests need PostgreSQL: set CLEARANCE_TEST_DATABASE_URL to run them
+"""Shared fixtures. API tests need PostgreSQL: set CLEARWISE_TEST_DATABASE_URL to run them
 (CI provides a Postgres service container). They are skipped otherwise.
 """
 
@@ -10,13 +10,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from clearance.cache.curves import InMemoryCurveStore, get_curve_store
-from clearance.db import models  # noqa: F401
-from clearance.db.base import Base
-from clearance.db.session import get_db
-from clearance.main import create_app
+from clearwise.cache.curves import InMemoryCurveStore, get_curve_store
+from clearwise.db import models  # noqa: F401
+from clearwise.db.base import Base
+from clearwise.db.session import get_db
+from clearwise.main import create_app
 
-TEST_DATABASE_URL = os.environ.get("CLEARANCE_TEST_DATABASE_URL")
+TEST_DATABASE_URL = os.environ.get("CLEARWISE_TEST_DATABASE_URL")
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def curves() -> InMemoryCurveStore:
 @pytest.fixture
 def db() -> Iterator[Session]:
     if not TEST_DATABASE_URL:
-        pytest.skip("CLEARANCE_TEST_DATABASE_URL not set")
+        pytest.skip("CLEARWISE_TEST_DATABASE_URL not set")
     engine = create_engine(TEST_DATABASE_URL)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)

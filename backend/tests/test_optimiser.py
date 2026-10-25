@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from clearance.domain.optimiser import (
+from clearwise.domain.optimiser import (
     OptimisationProblem,
     _poisson_pmf,
     evaluate_constant_discount,

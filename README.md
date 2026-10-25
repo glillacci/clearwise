@@ -1,4 +1,4 @@
-# Clearance pricing
+# ClearWise
 
 Open-source clearance pricing for perishable grocery. A store colleague scans a product with a
 short date, enters how many are on the shelf, and gets the reduced price to apply now, plus the
@@ -47,7 +47,7 @@ You need Docker.
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose run --rm api python -m clearance.scripts.seed   # demo products and curves
+docker compose run --rm api python -m clearwise.scripts.seed   # demo products and curves
 ```
 
 Open <http://localhost:8000>. Use the "Signed in as" menu to switch between a store colleague and
@@ -70,8 +70,8 @@ make worker      # optional: Celery worker and scheduler
 Run the API tests against a scratch database:
 
 ```bash
-docker compose exec db createdb -U clearance clearance_test
-CLEARANCE_TEST_DATABASE_URL=postgresql+psycopg://clearance:clearance@localhost:5432/clearance_test make test
+docker compose exec db createdb -U clearwise clearwise_test
+CLEARWISE_TEST_DATABASE_URL=postgresql+psycopg://clearwise:clearwise@localhost:5432/clearwise_test make test
 ```
 
 **Changing the API?** The frontend's TypeScript client is generated from the backend's OpenAPI
@@ -83,7 +83,7 @@ generated file, and commit it; CI fails if models and migrations disagree.
 ## Repository layout
 
 ```
-backend/src/clearance/
+backend/src/clearwise/
   domain/       Pure logic, no I/O: optimiser, fallback rules, demand model interface
   services/     Use cases: create recommendations, record actions, review queries, catalog
   api/          FastAPI routes under /api/v1 (thin: validation and auth only)
@@ -101,7 +101,7 @@ frontend/src/
 ## Extending it
 
 **Plug in your own demand model.** Implement the `DemandModel` protocol in
-`backend/src/clearance/domain/demand.py` and register it in `models/registry.py`. It receives
+`backend/src/clearwise/domain/demand.py` and register it in `models/registry.py`. It receives
 product features and a grid of rounds and discounts, and returns mean demand for each cell.
 
 **Change how reductions work.** Rounds, the discount ladder, the salvage value and the fallback
@@ -118,17 +118,17 @@ with columns `id`, `name`, `base_price`, and optionally `barcode` and `category`
 
 ## Configuration
 
-Settings are environment variables prefixed with `CLEARANCE_`. The main ones:
+Settings are environment variables prefixed with `CLEARWISE_`. The main ones:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CLEARANCE_DATABASE_URL` | local Postgres | SQLAlchemy URL (psycopg driver) |
-| `CLEARANCE_REDIS_URL` | `redis://localhost:6379/0` | Curve cache and job queue |
-| `CLEARANCE_ENVIRONMENT` | `development` | Set to `production` in production |
-| `CLEARANCE_DEV_AUTH` | `true` | Trust `X-Dev-*` headers. The app refuses to start with this on in production |
-| `CLEARANCE_STORE_IDS` | two demo stores | Stores the nightly job computes curves for |
-| `CLEARANCE_DEFAULT_ROUNDS` | four rounds | Reduction round times |
-| `CLEARANCE_DEFAULT_DISCOUNT_LADDER` | 0 to 75% | Allowed discounts |
+| `CLEARWISE_DATABASE_URL` | local Postgres | SQLAlchemy URL (psycopg driver) |
+| `CLEARWISE_REDIS_URL` | `redis://localhost:6379/0` | Curve cache and job queue |
+| `CLEARWISE_ENVIRONMENT` | `development` | Set to `production` in production |
+| `CLEARWISE_DEV_AUTH` | `true` | Trust `X-Dev-*` headers. The app refuses to start with this on in production |
+| `CLEARWISE_STORE_IDS` | two demo stores | Stores the nightly job computes curves for |
+| `CLEARWISE_DEFAULT_ROUNDS` | four rounds | Reduction round times |
+| `CLEARWISE_DEFAULT_DISCOUNT_LADDER` | 0 to 75% | Allowed discounts |
 
 Real authentication (OIDC, with Keycloak as the self-hosted default) is not implemented yet, so
 the current build is for development and evaluation only.

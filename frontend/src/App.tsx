@@ -16,7 +16,7 @@ export default function App() {
     <div className="shell">
       <header className="topbar">
         <NavLink to={home} className="brand">
-          Clearance
+          ClearWise
         </NavLink>
         {user.role === "store" && <span className="topbar-meta">{user.storeId}</span>}
         <DevUserSwitcher user={user} onChange={setUser} />

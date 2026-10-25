@@ -1,6 +1,6 @@
 import pytest
 
-from clearance.domain.fallback import fallback_plan
+from clearwise.domain.fallback import fallback_plan
 
 LADDER = [0.0, 0.1, 0.25, 0.5, 0.75]
 

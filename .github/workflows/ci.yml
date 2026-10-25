@@ -26,17 +26,17 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: clearance
-          POSTGRES_PASSWORD: clearance
-          POSTGRES_DB: clearance
+          POSTGRES_USER: clearwise
+          POSTGRES_PASSWORD: clearwise
+          POSTGRES_DB: clearwise
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U clearance"
+          --health-cmd "pg_isready -U clearwise"
           --health-interval 5s
           --health-retries 10
     env:
-      CLEARANCE_DATABASE_URL: postgresql+psycopg://clearance:clearance@localhost:5432/clearance
-      CLEARANCE_TEST_DATABASE_URL: postgresql+psycopg://clearance:clearance@localhost:5432/clearance_test
+      CLEARWISE_DATABASE_URL: postgresql+psycopg://clearwise:clearwise@localhost:5432/clearwise
+      CLEARWISE_TEST_DATABASE_URL: postgresql+psycopg://clearwise:clearwise@localhost:5432/clearwise_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -51,7 +51,7 @@ jobs:
       - name: Type-check
         run: uv run pyright
       - name: Create test database
-        run: PGPASSWORD=clearance psql -h localhost -U clearance -c "CREATE DATABASE clearance_test"
+        run: PGPASSWORD=clearwise psql -h localhost -U clearwise -c "CREATE DATABASE clearwise_test"
       - name: Test
         run: uv run pytest
       - name: Migrations apply cleanly
@@ -60,7 +60,7 @@ jobs:
         run: uv run alembic check
       - name: OpenAPI schema is up to date
         run: |
-          uv run python -m clearance.scripts.export_openapi > ../frontend/openapi.json
+          uv run python -m clearwise.scripts.export_openapi > ../frontend/openapi.json
           git diff --exit-code -- ../frontend/openapi.json || {
             echo "::error::frontend/openapi.json is stale. Run 'make api-client' and commit."
             exit 1
