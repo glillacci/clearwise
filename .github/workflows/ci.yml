@@ -1,4 +1,4 @@
-# Pull requests: lint, type-check, test, and check the image builds.
+# Pull requests: lint, type-check, test, and check the image builds. PRs into main must come from dev.
 # Merges to main: the same checks, then publish the image as `edge` and `sha-<commit>`.
 # Version tags (v1.2.3): publish `1.2.3`, `1.2` and `latest`.
 name: CI
@@ -17,6 +17,21 @@ permissions:
   contents: read
 
 jobs:
+  # Feature branches merge into dev; only dev is released into main. Skipped (and so passing)
+  # for pull requests into any other branch.
+  source-branch:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull requests into main come from dev
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ]; then
+            echo "::error::Pull requests into main must come from dev, not '$HEAD_REF'. Retarget this PR to dev."
+            exit 1
+          fi
+
   backend:
     runs-on: ubuntu-latest
     defaults:

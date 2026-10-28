@@ -36,6 +36,12 @@ export CLEARWISE_TEST_DATABASE_URL=postgresql+psycopg://clearwise:clearwise@loca
 cd backend && uv run pytest tests/test_api.py::test_name -q
 ```
 
+## Branches and releases
+
+Feature branches are cut from `dev` and merged into `dev` by PR (CI must pass; no approval needed). When `dev` has gathered enough changes, a PR from `dev` into `main` releases it: merging publishes the `edge` image (ADR-0013). PRs into `main` must come from `dev` (the `source-branch` CI job), need approval from a code owner (`.github/CODEOWNERS`), and are merged with a merge commit so `dev` and `main` don't diverge. Nobody pushes to `main` or `dev` directly. Renovate opens its PRs against `dev`.
+
+The rules live in `.github/rulesets/*.json`; `make rulesets` applies them. They are not enforced yet: rulesets on a private repo need GitHub Pro, so until then this workflow is by convention.
+
 ## Generated artefacts that CI checks
 
 - **API changes** → `make api-client` regenerates `frontend/openapi.json` and `frontend/src/api/schema.d.ts`. Commit both; CI fails if either is stale.
