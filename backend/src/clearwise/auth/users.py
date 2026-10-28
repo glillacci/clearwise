@@ -4,8 +4,10 @@ Roles:
 - ``store``: a store colleague. Can create recommendations and see their own store's history.
 - ``central``: a central team reviewer. Read-only access to every store.
 
-TODO(auth): validate OIDC bearer tokens (Keycloak by default, or the retailer's identity
-provider) and map token claims to ``CurrentUser``. Until then, development mode trusts the
+TODO(auth): built-in accounts for admins and central reviewers, store-device login with a
+colleague picker and PIN, and optional OIDC with the retailer's identity provider mapping groups
+to roles; roles become ``store_colleague`` / ``central_reviewer`` / ``admin`` (ADR-0012,
+proposed). Map the result to ``CurrentUser``. Until then, development mode trusts the
 ``X-Dev-User``, ``X-Dev-Role`` and ``X-Dev-Store`` headers. Never enable dev auth in production.
 """
 

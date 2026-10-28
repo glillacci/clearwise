@@ -17,7 +17,8 @@ class Settings(BaseSettings):
     static_dir: Path = Path("/app/static")
 
     # Auth. In development, the API trusts X-Dev-* headers instead of real tokens.
-    # TODO(auth): implement OIDC token validation (Keycloak by default) and set this to False.
+    # TODO(auth): built-in accounts and store-device login, with optional OIDC (ADR-0012, proposed),
+    # then set this to False.
     dev_auth: bool = True
     oidc_issuer_url: str | None = None
     oidc_audience: str | None = None

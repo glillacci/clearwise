@@ -3,9 +3,9 @@
 The schedule maps each of the day's reduction rounds to a target discount. The target is snapped
 up to the nearest allowed discount, and never goes below the discount already applied.
 
-TODO(fallback): stock-aware rules (e.g. reduce deeper when stock is high relative to typical sales).
-TODO(fallback): tune schedules from logged outcomes (e.g. a multi-armed bandit), within the
-retailer's business rules.
+TODO(fallback): remove. Under ADR-0008 there is no separate fallback: a model with only category
+priors gives conservative, ladder-like plans that adapt as evidence accumulates. A fixed ladder
+survives only as a simulator baseline (ADR-0014).
 """
 
 from collections.abc import Sequence
