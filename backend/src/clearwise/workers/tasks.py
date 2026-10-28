@@ -20,9 +20,9 @@ logger = logging.getLogger(__name__)
 def compute_curves(day: date, store: CurveStore) -> int:
     """Score every store and product for ``day`` and cache the curves. Returns the count.
 
-    TODO(scale): fan out one task per store (or per store x category chunk) and score in
-    vectorised batches. Read products in pages rather than all at once.
-    TODO(config): use each store's own rounds and discount ladder.
+    TODO(model): replace curve precomputation with posterior updates (ADR-0008), run per store
+    after its closing count, with a nightly catch-up (ADR-0011). Fan out one task per store and
+    read products in pages rather than all at once.
     """
     settings = get_settings()
     config = default_config(settings)

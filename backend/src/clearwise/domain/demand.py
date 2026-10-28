@@ -92,7 +92,8 @@ class DemandModel(Protocol):
     """Anything that can predict demand across a grid of rounds and discounts.
 
     Implementations should be vectorised: one call scores the whole grid for a product.
-    TODO(model): add a batch method scoring many products at once for the nightly job.
+    TODO(model): ADR-0008 replaces this protocol and nightly scoring with per-product
+    Gamma-Poisson posteriors; the optimiser samples demand rates from them per request (ADR-0009).
     """
 
     name: str

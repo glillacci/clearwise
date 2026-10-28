@@ -1,5 +1,6 @@
 // Development-only identity. The backend trusts these headers while CLEARWISE_DEV_AUTH is on.
-// TODO(auth): replace with an OIDC login (e.g. oidc-client-ts) and send a bearer token instead.
+// TODO(auth): replace with a real login: built-in accounts or store-device PIN, or OIDC when the
+// retailer enables it (ADR-0012, proposed).
 
 export type DevUser = { userId: string; role: "store" | "central"; storeId?: string };
 

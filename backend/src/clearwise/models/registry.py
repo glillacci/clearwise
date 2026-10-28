@@ -1,7 +1,9 @@
 """Model registry: resolves a model name and version to a ``DemandModel``.
 
-TODO(model): load versioned models from an MLflow model registry. Keep this function as the
-single entry point so the rest of the code doesn't care where models come from.
+TODO(model): ADR-0008 replaces precomputed models with per-product Gamma-Poisson posteriors
+(state versioned in Postgres, cached in Redis; ADR-0011). No model registry is planned; MLflow
+may return only if offline-trained priors are added for large retailers. Keep this function as
+the single entry point so the rest of the code doesn't care where models come from.
 """
 
 from clearwise.domain.demand import DemandModel
