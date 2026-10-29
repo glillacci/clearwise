@@ -1,6 +1,6 @@
 # 0012. Built-in accounts by default, OIDC for larger retailers
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-10-28
 
 ## Context and problem statement
@@ -23,7 +23,7 @@ The earlier proposal was OIDC from the start, with Keycloak as the self-hosted d
 
 ## Decision outcome
 
-Proposed option: "Built-in accounts by default, with OIDC as an option".
+Chosen option: "Built-in accounts by default, with OIDC as an option".
 
 - **Built-in accounts** for administrators and central reviewers.
 - **Store device login:** a device is signed in to a store, and colleagues identify themselves with a quick picker and PIN.
@@ -35,7 +35,3 @@ Proposed option: "Built-in accounts by default, with OIDC as an option".
 
 - Good: no extra service for small shops; enterprise SSO for those who need it.
 - Bad: ClearWise owns password and PIN storage for the built-in path (hashing, rate limiting, lockout), which needs care.
-
-## More information
-
-Status is proposed until confirmed.
