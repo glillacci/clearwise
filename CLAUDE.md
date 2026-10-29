@@ -6,11 +6,12 @@ ClearWise is clearance pricing for perishable grocery: a store colleague enters 
 
 ## Architecture decisions
 
-Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in `docs/adr/README.md`). Read the relevant ADR before changing something it covers, and follow it over this file if they disagree. Accepted ADRs are never rewritten: a changed decision is a new ADR (copy `docs/adr/template.md` to the next number, status `proposed`) that supersedes the old one, and the index is updated. ADR-0012 (auth) and ADR-0014 (simulator) are still `proposed`.
+Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in `docs/adr/README.md`). Read the relevant ADR before changing something it covers, and follow it over this file if they disagree. Accepted ADRs are never rewritten: a changed decision is a new ADR (copy `docs/adr/template.md` to the next number, status `proposed`) that supersedes the old one, and the index is updated.
 
 The code predates some ADRs, so parts of it describe the design they replace:
 - **Demand and pricing**: ADR-0008 replaces the overnight `DemandModel` curves and the `fallback` ladder below with a per-product dynamic Gamma-Poisson posterior (priors from category defaults stand in for the fallback; no MLflow). ADR-0009 adds Thompson sampling per request, per-batch decisions and storing the sampled parameters on the record.
-- **Auth**: ADR-0012 proposes built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`.
+- **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`.
+- **Simulator**: ADR-0014 adds a demand simulator that drives the real recommend path, with baselines and metrics; it doesn't exist yet and comes before the ADR-0008/0009 model work.
 
 ## Commands
 
