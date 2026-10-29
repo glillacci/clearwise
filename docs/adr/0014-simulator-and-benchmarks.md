@@ -1,6 +1,6 @@
 # 0014. A demand simulator for development, testing and benchmarks
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-10-28
 
 ## Context and problem statement
@@ -15,7 +15,7 @@ The learning approach (ADR-0008, ADR-0009) is hard to evaluate in a real shop: e
 
 ## Decision outcome
 
-Proposed: the repository includes a simulator from the start.
+Chosen: the repository includes a simulator from the start.
 
 - Simulates bakery-like shops: intraday demand profiles, day-of-week effects, shop-wide footfall shocks, price response, demand drift over time, sell-outs, and mid-day additions.
 - Shops are configurable (number of products, rounds, ladder, deadline rules), and true parameters are known, so learning accuracy can be measured directly.
@@ -29,7 +29,3 @@ Proposed: the repository includes a simulator from the start.
 - Good: the learning loop can be developed and tuned safely.
 - Good: benchmark results double as documentation and evidence for adopters.
 - Bad: simulator assumptions can flatter the model that shares them. Simulated shops should include behaviour the model does not capture (e.g. cross-product substitution, non-Poisson overdispersion) to keep results honest.
-
-## More information
-
-Status is proposed until confirmed.

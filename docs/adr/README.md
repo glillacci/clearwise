@@ -17,6 +17,6 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0009](0009-receding-horizon-dp-with-posterior-sampling.md) | Receding-horizon DP with posterior sampling | Accepted |
 | [0010](0010-react-frontend-generated-client.md) | React frontend with a generated API client | Accepted |
 | [0011](0011-background-work-celery-redis.md) | Background work with Celery, Redis as queue and cache | Accepted |
-| [0012](0012-authentication.md) | Built-in accounts by default, OIDC for larger retailers | Proposed |
+| [0012](0012-authentication.md) | Built-in accounts by default, OIDC for larger retailers | Accepted |
 | [0013](0013-packaging-and-releases.md) | One container image, Docker Compose, and tag-based releases | Accepted |
-| [0014](0014-simulator-and-benchmarks.md) | A demand simulator for development, testing and benchmarks | Proposed |
+| [0014](0014-simulator-and-benchmarks.md) | A demand simulator for development, testing and benchmarks | Accepted |
