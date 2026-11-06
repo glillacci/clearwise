@@ -56,6 +56,7 @@ a central reviewer. API docs are at <http://localhost:8000/api/v1/docs>.
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/), Node 22 and Docker. `make help` lists every task.
+Before opening a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 make install     # backend and frontend dependencies
