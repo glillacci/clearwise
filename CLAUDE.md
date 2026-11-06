@@ -11,7 +11,7 @@ Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in
 The code predates some ADRs, so parts of it describe the design they replace:
 - **Demand and pricing**: ADR-0008 replaces the overnight `DemandModel` curves and the `fallback` ladder below with a per-product dynamic Gamma-Poisson posterior (priors from category defaults stand in for the fallback; no MLflow). ADR-0009 adds Thompson sampling per request, per-batch decisions and storing the sampled parameters on the record.
 - **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`.
-- **Simulator**: ADR-0014 adds a demand simulator that drives the real recommend path, with baselines and metrics; it doesn't exist yet and comes before the ADR-0008/0009 model work.
+- **Simulator**: ADR-0014's simulator exists in `sim/` (issue #6); its baselines and metrics (#7) and the CI regression run (#31) don't yet. It comes before the ADR-0008/0009 model work: develop and validate model changes against it.
 
 ## Commands
 
@@ -27,9 +27,10 @@ make web                # Vite on :5173, proxies /api and /health to :8000
 make worker             # Celery worker + beat
 make lint               # ruff check, ruff format --check, pyright, tsc -b
 make format             # ruff format + ruff check --fix
+make sim args="--days 28"  # simulated shop through the real recommend path (needs Postgres)
 ```
 
-Tests (run from `backend/`). Optimiser/fallback tests are pure; API tests need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
+Tests (run from `backend/`). Optimiser/fallback and simulator demand tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
 
 ```bash
 docker compose exec db createdb -U clearwise clearwise_test   # once
@@ -53,7 +54,7 @@ The rules live in `.github/rulesets/*.json`; `make rulesets` applies them. They 
 One Docker image serves every role: the FastAPI app (which also serves the built React app from `CLEARWISE_STATIC_DIR`, with SPA fallback) and Celery workers (command override in `docker-compose.yml`).
 
 **Two-phase pricing — no model runs in a request.**
-1. *Overnight* (`workers/tasks.py`, scheduled in `workers/celery_app.py`): `models/registry.load_model()` resolves the configured `DemandModel`, which scores every store × product over a (rounds × discount ladder) grid. Results are cached as `DemandCurve`s in Redis (`cache/curves.py`, key `curves:{day}:{store}:{product}`).
+1. *Overnight* (`services/curves.compute_curves`, run by `workers/tasks.py` on the schedule in `workers/celery_app.py`): `models/registry.load_model()` resolves the configured `DemandModel`, which scores every store × product over a (rounds × discount ladder) grid. Results are cached as `DemandCurve`s in Redis (`cache/curves.py`, key `curves:{day}:{store}:{product}`).
 2. *At the shelf* (`services/recommend.create_recommendation`): idempotency check on `request_id` → product lookup → read cached curve → `domain/optimiser.optimise` (stochastic DP: Poisson demand, sales capped by stock, prices never go back up, end-of-day salvage value). If there is no curve, or its rounds/discounts don't match the request config, it uses `domain/fallback.fallback_plan` and marks `source="fallback"`. Keep this path fast: never call a demand model or run heavy queries here.
 
 The optimiser plans across all remaining rounds, but only the first step (`Plan.now`) is acted on. Each round sends a fresh request with the actual remaining stock and current discount, and the plan is re-optimised from there. Later steps in the response are shown for information only.
@@ -63,6 +64,7 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 - `services/` holds use cases and raises `NotFoundError` / `ForbiddenError` / `InvalidRequestError` (`services/errors.py`); `main.py` maps them to 404/403/422. Services don't raise `HTTPException`.
 - `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `Curves`, `AppSettings`, `StoreUser`, `CentralUser`, …).
 - `schemas/` are Pydantic API models; `db/models.py` are SQLAlchemy tables.
+- `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`compute_curves`, `create_recommendation` with `trading_day=`, `record_action`), so don't copy recommend logic into it. `python -m clearwise.sim` runs in a scratch Postgres schema that is dropped afterwards.
 
 **Records are append-only.** `Recommendation` rows are never updated or deleted from application code; a colleague's response (applied / overridden / skipped) is a separate `RecommendationAction` row. A `Recommendation` stores its full config, request and response JSON, and idempotent retries return the stored `response`.
 
