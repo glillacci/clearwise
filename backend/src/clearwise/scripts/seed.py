@@ -4,9 +4,10 @@ from datetime import date
 from decimal import Decimal
 
 from clearwise.cache.curves import get_curve_store
+from clearwise.config import get_settings
 from clearwise.db.models import Product
 from clearwise.db.session import get_sessionmaker
-from clearwise.workers.tasks import compute_curves
+from clearwise.services.curves import compute_curves
 
 DEMO_PRODUCTS = [
     ("1001", "5000000000017", "Chicken thighs 1kg", "Meat", "4.50", 12, 2.2),
@@ -26,7 +27,7 @@ def main() -> None:
             product.attributes = {"typical_daily_units": daily, "elasticity": elasticity}
             db.add(product)
         db.commit()
-    count = compute_curves(date.today(), get_curve_store())
+        count = compute_curves(db, get_settings(), date.today(), get_curve_store())
     print(f"Seeded {len(DEMO_PRODUCTS)} products and {count} demand curves")
 
 
