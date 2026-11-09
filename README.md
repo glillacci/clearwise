@@ -56,6 +56,7 @@ a central reviewer. API docs are at <http://localhost:8000/api/v1/docs>.
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/), Node 22 and Docker. `make help` lists every task.
+Before opening a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 make install     # backend and frontend dependencies
@@ -73,6 +74,22 @@ Run the API tests against a scratch database:
 docker compose exec db createdb -U clearwise clearwise_test
 CLEARWISE_TEST_DATABASE_URL=postgresql+psycopg://clearwise:clearwise@localhost:5432/clearwise_test make test
 ```
+
+**Simulating a shop.** `make sim` runs a simulated bakery counter for a number of days through the
+real recommend code: overnight curves, a recommendation for each product at every reduction
+round, and customers buying at the resulting prices. It prints what was stocked, sold, reduced
+and wasted each day. Demand has known true parameters (intraday and weekday patterns, footfall
+shocks, drift, price response), plus behaviour the model doesn't assume (overdispersion,
+substitution between products), so the results can be checked honestly. It needs Postgres
+(`make services`) and works in a scratch schema that it drops afterwards.
+
+```bash
+make sim args="--days 28 --seed 1"             # see --help for the options
+make sim args="--policy fallback --json sim.json"   # no curves; full report as JSON
+```
+
+Shops are configurable: pass a `ShopConfig` (`backend/src/clearwise/sim/shop.py`) as JSON with
+`--shop`.
 
 **Changing the API?** The frontend's TypeScript client is generated from the backend's OpenAPI
 schema. Run `make api-client` and commit the result; CI fails if it's stale.
@@ -92,6 +109,7 @@ backend/src/clearwise/
   workers/      Celery app and scheduled jobs
   models/       Reference demand model and model registry
   auth/         Roles and the development-only auth stub
+  sim/          Demand simulator: simulated shops driving the real recommend path
 frontend/src/
   store/        Store colleague screens (mobile first)
   central/      Central review screens (desktop first)

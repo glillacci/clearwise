@@ -66,7 +66,10 @@ def create_recommendation(
     settings: Settings,
     user: CurrentUser,
     req: RecommendRequest,
+    *,
+    trading_day: date | None = None,
 ) -> RecommendResponse:
+    """``trading_day`` defaults to today; the simulator passes the simulated day."""
     started = perf_counter()
     if user.role != "store" or user.store_id != req.store_id:
         raise ForbiddenError("Recommendations can only be created by colleagues of that store")
@@ -86,7 +89,7 @@ def create_recommendation(
     # TODO(optimiser): batches expiring after today need a multi-day horizon.
     base_price = float(product.base_price)
     current_index = _discount_index(req.current_discount, config.discount_ladder)
-    curve = curves.get(_trading_day(), req.store_id, req.product_id)
+    curve = curves.get(trading_day or _trading_day(), req.store_id, req.product_id)
 
     source: Source
     if curve is not None and _curve_matches(curve, config):
