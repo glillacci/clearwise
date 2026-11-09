@@ -51,7 +51,7 @@ sim: ## Run the demand simulator (needs Postgres): make sim args="--days 28 --js
 image: ## Build the Docker image locally
 	docker build -t clearwise:local .
 
-rulesets: ## Create or update the main and dev branch rulesets on GitHub (needs gh, repo admin)
+rulesets: ## Create or update the branch and tag rulesets on GitHub (needs gh, repo admin)
 	@for f in .github/rulesets/*.json; do \
 		name=$$(basename $$f .json); \
 		id=$$(gh api repos/{owner}/{repo}/rulesets --jq ".[] | select(.name == \"$$name\") | .id"); \

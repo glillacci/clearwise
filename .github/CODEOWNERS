@@ -1,2 +1,2 @@
-# Code owners must approve pull requests into main (see .github/rulesets/main.json).
+# Code owners must approve pull requests into release branches (see .github/rulesets/release.json).
 * @glillacci

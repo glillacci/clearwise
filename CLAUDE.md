@@ -40,9 +40,9 @@ cd backend && uv run pytest tests/test_api.py::test_name -q
 
 ## Branches and releases
 
-Feature branches are cut from `dev` and merged into `dev` by PR (CI must pass; no approval needed). When `dev` has gathered enough changes, a PR from `dev` into `main` releases it: merging publishes the `edge` image (ADR-0013). PRs into `main` must come from `dev` (the `source-branch` CI job), need approval from a code owner (`.github/CODEOWNERS`), and are merged with a merge commit so `dev` and `main` don't diverge. Nobody pushes to `main` or `dev` directly. Renovate opens its PRs against `dev`.
+Trunk-based (ADR-0015). Feature branches are cut from `main` and merged into `main` by PR (CI must pass; no approval needed); merging publishes the `edge` image (ADR-0013). Each minor version has a release branch `release/<major>.<minor>` cut from `main`, and versions are tags `v<major>.<minor>.<patch>` on it; only the latest minor is maintained. Fixes land on `main` first and are cherry-picked (`git cherry-pick -x`) onto the release branch by PR, which needs a code owner's approval (`.github/CODEOWNERS`). CI rejects version tags not on a `release/*` branch and publishes `latest` only for the highest stable version. Nobody pushes to `main` or `release/*` directly. Renovate opens its PRs against `main`.
 
-The rules live in `.github/rulesets/*.json`; `make rulesets` applies them. They are not enforced yet: rulesets on a private repo need GitHub Pro, so until then this workflow is by convention.
+The rules live in `.github/rulesets/*.json` (`main`, `release`, `release-tags`); `make rulesets` applies them. They are not enforced yet: rulesets on a private repo need GitHub Pro, so until then this workflow is by convention.
 
 ## Generated artefacts that CI checks
 

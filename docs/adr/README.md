@@ -20,3 +20,4 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0012](0012-authentication.md) | Built-in accounts by default, OIDC for larger retailers | Accepted |
 | [0013](0013-packaging-and-releases.md) | One container image, Docker Compose, and tag-based releases | Accepted |
 | [0014](0014-simulator-and-benchmarks.md) | A demand simulator for development, testing and benchmarks | Accepted |
+| [0015](0015-trunk-based-development-with-release-branches.md) | Trunk-based development on `main`, with a release branch per minor version | Proposed |

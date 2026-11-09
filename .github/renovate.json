@@ -1,7 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-  "baseBranches": ["dev"],
   "schedule": ["before 6am on monday"],
   "timezone": "Europe/London",
   "minimumReleaseAge": "14 days",
