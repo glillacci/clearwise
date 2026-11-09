@@ -1,6 +1,7 @@
-# Pull requests: lint, type-check, test, and check the image builds. PRs into main must come from dev.
+# Pull requests (into main or a release/* branch): lint, type-check, test, and check the image builds.
 # Merges to main: the same checks, then publish the image as `edge` and `sha-<commit>`.
-# Version tags (v1.2.3): publish `1.2.3`, `1.2` and `latest`.
+# Version tags (v1.2.3, on a release/* branch): publish `1.2.3`, `1.2`, and `latest` if it is the
+# highest stable version. See ADR-0015.
 name: CI
 
 on:
@@ -17,21 +18,6 @@ permissions:
   contents: read
 
 jobs:
-  # Feature branches merge into dev; only dev is released into main. Skipped (and so passing)
-  # for pull requests into any other branch.
-  source-branch:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Pull requests into main come from dev
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          if [ "$HEAD_REF" != "dev" ]; then
-            echo "::error::Pull requests into main must come from dev, not '$HEAD_REF'. Retarget this PR to dev."
-            exit 1
-          fi
-
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -117,6 +103,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Version tags must be on a release branch, and only the highest stable version is `latest`.
+      - name: Check the release tag
+        id: release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --quiet --unshallow origin \
+            '+refs/heads/release/*:refs/remotes/origin/release/*' '+refs/tags/*:refs/tags/*'
+          if ! git branch -r --contains "$GITHUB_SHA" | grep -q 'origin/release/'; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on a release/* branch. Tag releases on their release branch."
+            exit 1
+          fi
+          newest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$GITHUB_REF_NAME" = "$newest" ]; then latest=true; else latest=false; fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
       - name: Image name (registry names must be lowercase)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
@@ -140,7 +141,7 @@ jobs:
             type=sha,format=long
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ steps.release.outputs.latest == 'true' }}
 
       # Pull requests: single-platform build, loaded locally so it can be scanned.
       - name: Build (pull request)

@@ -27,20 +27,47 @@ the next number, set its status to `proposed`, and open a pull request.
 
 ## Branches and pull requests
 
-All work goes through `dev`:
+`main` is the only integration branch ([ADR-0015](docs/adr/0015-trunk-based-development-with-release-branches.md)):
 
-1. Cut a feature branch from `dev`:
+1. Cut a feature branch from `main`:
    ```bash
    git fetch origin
-   git switch -c my-change origin/dev
+   git switch -c my-change origin/main
    ```
-2. Open a pull request **into `dev`** (GitHub suggests `main` by default, so change the base).
-   It can be merged once CI passes.
-3. When `dev` has gathered enough changes, a maintainer opens a pull request from `dev` into
-   `main` to release it. Merging it publishes the `edge` image.
+2. Open a pull request into `main`. It can be merged once CI passes. Merging publishes the
+   `edge` image.
 
-Pull requests into `main` from any branch other than `dev` fail CI. Nobody pushes to `main` or
-`dev` directly.
+Keep `main` releasable: a feature that isn't finished stays on its branch or behind a setting.
+Nobody pushes to `main` or a release branch directly.
+
+## Releases (maintainers)
+
+Each minor version has a release branch, `release/<major>.<minor>`, and each version is a tag on
+it. Only the latest minor version is maintained.
+
+**New minor version**: cut the branch from `main` and tag it:
+
+```bash
+git fetch origin
+git switch -c release/1.2 origin/main
+git push -u origin release/1.2
+git tag -a v1.2.0 -m "ClearWise 1.2.0"
+git push origin v1.2.0
+```
+
+**Patch release**: merge the fix into `main` first, then cherry-pick it onto the release branch
+in a pull request (needs a code owner's approval):
+
+```bash
+git switch -c backport-my-fix origin/release/1.2
+git cherry-pick -x <commit on main>
+git push -u origin backport-my-fix   # open the PR into release/1.2
+```
+
+Once it's merged, tag the release branch (`v1.2.1`) as above.
+
+CI refuses to publish a version tag that isn't on a `release/*` branch. A tag publishes
+`1.2.1` and `1.2`, plus `latest` if it is the highest stable version.
 
 ## Before you open a pull request
 
