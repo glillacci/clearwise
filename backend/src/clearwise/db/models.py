@@ -10,11 +10,11 @@ constraint, which affects the idempotency check on ``request_id`` and the foreig
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -83,3 +83,43 @@ class RecommendationAction(Base):
     user_id: Mapped[str] = mapped_column(String(128))
 
     recommendation: Mapped[Recommendation] = relationship(back_populates="actions")
+
+
+class StockEvent(Base):
+    """A movement of stock for one batch (store, product, expiry date). Append-only.
+
+    The stock of a batch is the sum of ``quantity`` over its events: additions are positive;
+    sales, waste and damage negative; adjustments either. Prices are per unit.
+    """
+
+    __tablename__ = "stock_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('stock_add', 'sale', 'waste', 'damage', 'adjustment')",
+            name="ck_stock_events_event_type",
+        ),
+        CheckConstraint(
+            "(event_type = 'stock_add' AND quantity > 0)"
+            " OR (event_type IN ('sale', 'waste', 'damage') AND quantity < 0)"
+            " OR (event_type = 'adjustment' AND quantity <> 0)",
+            name="ck_stock_events_quantity_sign",
+        ),
+        Index("ix_stock_events_batch", "store_id", "product_id", "expiry_date"),
+    )
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    """Set by the source (e.g. a till transaction line), so re-importing an event is harmless."""
+    store_id: Mapped[str] = mapped_column(String(64))
+    product_id: Mapped[str] = mapped_column(String(64), ForeignKey("products.id"))
+    expiry_date: Mapped[date]
+    event_type: Mapped[str] = mapped_column(String(16))
+    """``stock_add``, ``sale``, ``waste`` (discarded at expiry), ``damage`` (discarded because
+    damaged) or ``adjustment`` (counted stock differs from the ledger)."""
+    quantity: Mapped[int]
+    full_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    reduced_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    """The reduced price in force, if any."""
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ingested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
