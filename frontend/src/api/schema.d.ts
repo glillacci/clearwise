@@ -209,6 +209,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/events/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Stock Events
+         * @description Upload a CSV of stock events (stock additions, sales, waste, damage and adjustments).
+         *     Rows whose id was already imported are skipped. TODO(auth): a dedicated admin role rather
+         *     than central reviewers, and store-scoped imports.
+         */
+        post: operations["import_stock_events_api_v1_stock_events_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -247,6 +269,11 @@ export interface components {
         };
         /** Body_import_products_api_v1_catalog_products_import_post */
         Body_import_products_api_v1_catalog_products_import_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_stock_events_api_v1_stock_events_import_post */
+        Body_import_stock_events_api_v1_stock_events_import_post: {
             /** File */
             file: string;
         };
@@ -509,6 +536,18 @@ export interface components {
             recommended_price: string;
             /** Latest Action */
             latest_action: ("applied" | "overridden" | "skipped") | null;
+        };
+        /** StockIngestResult */
+        StockIngestResult: {
+            /** Created */
+            created: number;
+            /**
+             * Duplicates
+             * @description Events whose id was already stored; left unchanged
+             */
+            duplicates: number;
+            /** Errors */
+            errors: string[];
         };
         /** Summary */
         Summary: {
@@ -907,6 +946,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_stock_events_api_v1_stock_events_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_stock_events_api_v1_stock_events_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockIngestResult"];
                 };
             };
             /** @description Validation Error */

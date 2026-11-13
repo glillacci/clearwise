@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from clearwise.api.routes import catalog, config, health, recommendations, review
+from clearwise.api.routes import catalog, config, health, recommendations, review, stock
 from clearwise.config import get_settings
 from clearwise.services.errors import ForbiddenError, InvalidRequestError, NotFoundError
 
@@ -29,7 +29,13 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health.router)
-    for router in (config.router, catalog.router, recommendations.router, review.router):
+    for router in (
+        config.router,
+        catalog.router,
+        recommendations.router,
+        review.router,
+        stock.router,
+    ):
         app.include_router(router, prefix=API_PREFIX)
 
     @app.exception_handler(NotFoundError)

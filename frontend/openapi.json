@@ -1058,6 +1058,102 @@
           }
         }
       }
+    },
+    "/api/v1/stock/events/import": {
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "summary": "Import Stock Events",
+        "description": "Upload a CSV of stock events (stock additions, sales, waste, damage and adjustments).\nRows whose id was already imported are skipped. TODO(auth): a dedicated admin role rather\nthan central reviewers, and store-scoped imports.",
+        "operationId": "import_stock_events_api_v1_stock_events_import_post",
+        "parameters": [
+          {
+            "name": "x-dev-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User"
+            }
+          },
+          {
+            "name": "x-dev-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "store",
+                    "central"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Role"
+            }
+          },
+          {
+            "name": "x-dev-store",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Store"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_stock_events_api_v1_stock_events_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockIngestResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1155,6 +1251,20 @@
           "file"
         ],
         "title": "Body_import_products_api_v1_catalog_products_import_post"
+      },
+      "Body_import_stock_events_api_v1_stock_events_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_stock_events_api_v1_stock_events_import_post"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1789,6 +1899,33 @@
           "latest_action"
         ],
         "title": "RecommendationRow"
+      },
+      "StockIngestResult": {
+        "properties": {
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "duplicates": {
+            "type": "integer",
+            "title": "Duplicates",
+            "description": "Events whose id was already stored; left unchanged"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "duplicates",
+          "errors"
+        ],
+        "title": "StockIngestResult"
       },
       "Summary": {
         "properties": {
