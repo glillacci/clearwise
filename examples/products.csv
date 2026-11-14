@@ -1,0 +1,9 @@
+id,barcode,name,category,base_price,typical_daily_units,elasticity
+1001,5000000000017,Chicken thighs 1kg,Meat,4.50,12,2.2
+1002,5000000000024,Sourdough loaf,Bakery,2.20,15,2.8
+1003,5000000000031,Fresh salmon fillets 2pk,Fish,5.75,6,2.0
+1004,5000000000048,Mixed salad bag,Produce,1.10,20,3.0
+1005,5000000000055,Strawberries 400g,Produce,2.50,18,2.6
+1006,5000000000062,Semi-skimmed milk 2L,Dairy,1.65,30,1.8
+1007,5000000000079,Croissants 4pk,Bakery,1.90,14,2.7
+1008,,Egg and cress sandwich,Food to go,2.75,10,

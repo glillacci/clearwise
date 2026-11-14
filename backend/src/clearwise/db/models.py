@@ -2,6 +2,8 @@
 
 Recommendation records are append-only: never update or delete them from application code.
 Colleague actions are stored as separate rows against the recommendation ID.
+Stock events are append-only for every ingest path; an administrator may correct or delete one,
+and each such change is written to ``admin_audit_log`` (ADR-0017).
 
 TODO(scale): partition ``recommendations`` by ``created_at`` (native Postgres partitioning) with
 a retention policy. Partitioning requires ``created_at`` in the primary key and in any unique
@@ -86,7 +88,8 @@ class RecommendationAction(Base):
 
 
 class StockEvent(Base):
-    """A movement of stock for one batch (store, product, expiry date). Append-only.
+    """A movement of stock for one batch (store, product, expiry date). Append-only, except
+    for audited corrections by an administrator (ADR-0017).
 
     The stock of a batch is the sum of ``quantity`` over its events: additions are positive;
     sales, waste and damage negative; adjustments either. Prices are per unit.
@@ -123,3 +126,32 @@ class StockEvent(Base):
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class AdminAuditEntry(Base):
+    """One change made by an administrator to stored data (ADR-0017). Append-only.
+
+    ``before`` and ``after`` hold the whole row as JSON: both for an update, only ``after`` for
+    a create, only ``before`` for a delete. An import is one entry with the file name and the
+    result counts in ``after`` and no ``row_id``.
+    """
+
+    __tablename__ = "admin_audit_log"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('create', 'update', 'delete', 'import')",
+            name="ck_admin_audit_log_action",
+        ),
+        Index("ix_admin_audit_log_row", "table_name", "row_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(128))
+    table_name: Mapped[str] = mapped_column(String(64))
+    row_id: Mapped[str | None] = mapped_column(String(128))
+    action: Mapped[str] = mapped_column(String(16))
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

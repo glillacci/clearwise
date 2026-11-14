@@ -50,8 +50,8 @@ docker compose up -d --build
 docker compose run --rm api python -m clearwise.scripts.seed   # demo products and curves
 ```
 
-Open <http://localhost:8000>. Use the "Signed in as" menu to switch between a store colleague and
-a central reviewer. API docs are at <http://localhost:8000/api/v1/docs>.
+Open <http://localhost:8000>. Use the "Signed in as" menu to switch between a store colleague,
+a central reviewer and an administrator. API docs are at <http://localhost:8000/api/v1/docs>.
 
 ## Development
 
@@ -113,6 +113,7 @@ backend/src/clearwise/
 frontend/src/
   store/        Store colleague screens (mobile first)
   central/      Central review screens (desktop first)
+  admin/        Administrator data screens: upload, browse, edit, delete, change history
   api/          Generated typed client and helpers
 ```
 
@@ -130,9 +131,14 @@ schedule come from settings (see `.env.example`) and can be overridden per reque
 `POST /api/v1/recommendations/{id}/actions` with what the colleague did. Set `channel` to
 `handheld`.
 
-**Load a product catalog.** Central users can upload a CSV to `POST /api/v1/catalog/products/import`
-with columns `id`, `name`, `base_price`, and optionally `barcode` and `category`. Any other column
-(for example `typical_daily_units`) is stored as a product attribute for demand models to use.
+**Load a product catalog.** Administrators can upload a CSV from the Data screens, or to
+`POST /api/v1/catalog/products/import`, with columns `id`, `name`, `base_price`, and optionally
+`barcode` and `category`. Any other column (for example `typical_daily_units`) is stored as a
+product attribute for demand models to use.
+
+**Correct stored data.** Administrators can browse, change and delete products and stock events
+from the Data screens (or `/api/v1/admin/...`). Every change is kept in a change history with the
+values before and after.
 
 ## Configuration
 

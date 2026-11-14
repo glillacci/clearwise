@@ -2,15 +2,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
-import { DEV_USERS, getDevUser, setDevUser, type DevUser } from "./api/devUser";
+import { DEV_USERS, getDevUser, homePath, setDevUser, type DevUser } from "./api/devUser";
 
-// Route-level code splitting: store devices never download the review screens.
+// Route-level code splitting: store devices never download the review or admin screens.
+const AdminData = lazy(() => import("./admin/AdminData"));
 const ReductionRound = lazy(() => import("./store/ReductionRound"));
 const ReviewDashboard = lazy(() => import("./central/ReviewDashboard"));
 
 export default function App() {
   const [user, setUser] = useState<DevUser>(getDevUser);
-  const home = user.role === "store" ? "/store" : "/review";
+  const home = homePath(user);
 
   return (
     <div className="shell">
@@ -19,6 +20,12 @@ export default function App() {
           ClearWise
         </NavLink>
         {user.role === "store" && <span className="topbar-meta">{user.storeId}</span>}
+        {user.role === "admin" && (
+          <nav className="topnav" aria-label="Sections">
+            <NavLink to="/admin">Data</NavLink>
+            <NavLink to="/review">Review</NavLink>
+          </nav>
+        )}
         <DevUserSwitcher user={user} onChange={setUser} />
       </header>
       <main>
@@ -27,7 +34,11 @@ export default function App() {
             <Route path="/" element={<Navigate to={home} replace />} />
             <Route
               path="/store"
-              element={user.role === "store" ? <ReductionRound key={user.userId} /> : <Navigate to="/review" />}
+              element={user.role === "store" ? <ReductionRound key={user.userId} /> : <Navigate to={home} />}
+            />
+            <Route
+              path="/admin/*"
+              element={user.role === "admin" ? <AdminData key={user.userId} /> : <Navigate to={home} />}
             />
             <Route path="/review/*" element={<ReviewDashboard key={user.userId} />} />
             <Route path="*" element={<p className="pad">This page doesn’t exist.</p>} />
@@ -51,12 +62,12 @@ function DevUserSwitcher({ user, onChange }: { user: DevUser; onChange: (u: DevU
           setDevUser(next);
           onChange(next);
           queryClient.clear();
-          navigate(next.role === "store" ? "/store" : "/review");
+          navigate(homePath(next));
         }}
       >
         {DEV_USERS.map((u) => (
           <option key={u.userId} value={u.userId}>
-            {u.role === "store" ? `${u.userId} (${u.storeId})` : `${u.userId} (central)`}
+            {`${u.userId} (${u.role === "store" ? u.storeId : u.role})`}
           </option>
         ))}
       </select>

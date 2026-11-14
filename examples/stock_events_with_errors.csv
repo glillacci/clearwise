@@ -1,0 +1,7 @@
+id,store_id,product_id,expiry_date,event_type,quantity,full_price,reduced_price,occurred_at
+bad-0001,store-001,1008,2026-11-14,stock_add,10,2.75,,2026-11-14T06:00:00Z
+bad-0002,store-001,1008,2026-11-14,sale,3,2.75,,2026-11-14T12:00:00Z
+bad-0003,store-001,1008,2026-11-14,sale,-2,2.75,,2026-11-14T13:00:00
+bad-0004,store-001,9999,2026-11-14,stock_add,5,1.00,,2026-11-14T06:00:00Z
+bad-0005,store-001,1008,14/11/2026,sale,-1,2.75,,2026-11-14T14:00:00Z
+bad-0006,store-001,1008,2026-11-14,transfer,-1,2.75,,2026-11-14T15:00:00Z

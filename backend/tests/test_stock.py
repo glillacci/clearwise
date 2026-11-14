@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from clearwise.db.models import Product, StockEvent
 from clearwise.schemas.stock import StockEventV1
 from clearwise.services.stock import stock_on_hand
-from tests.helpers import as_central, as_store
+from tests.helpers import as_admin, as_central, as_store
 
 HEADER = (
     "id,store_id,product_id,expiry_date,event_type,quantity,full_price,reduced_price,occurred_at\n"
@@ -88,7 +88,7 @@ def upload(client: TestClient, content: str, headers: dict[str, str] | None = No
     response = client.post(
         "/api/v1/stock/events/import",
         files={"file": ("stock.csv", content, "text/csv")},
-        headers=headers or as_central(),
+        headers=headers or as_admin(),
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -146,10 +146,13 @@ def test_missing_columns(client: TestClient, product: Product) -> None:
     assert result["errors"][0].startswith("Missing columns")
 
 
-def test_store_colleagues_cannot_import(client: TestClient, product: Product) -> None:
+@pytest.mark.parametrize("headers", [as_store(), as_central()])
+def test_only_admins_can_import(
+    client: TestClient, product: Product, headers: dict[str, str]
+) -> None:
     response = client.post(
         "/api/v1/stock/events/import",
         files={"file": ("stock.csv", HEADER + EVENTS, "text/csv")},
-        headers=as_store(),
+        headers=headers,
     )
     assert response.status_code == 403

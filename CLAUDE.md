@@ -10,7 +10,7 @@ Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in
 
 The code predates some ADRs, so parts of it describe the design they replace:
 - **Demand and pricing**: ADR-0008 replaces the overnight `DemandModel` curves and the `fallback` ladder below with a per-product dynamic Gamma-Poisson posterior (priors from category defaults stand in for the fallback; no MLflow). ADR-0009 adds Thompson sampling per request, per-batch decisions and storing the sampled parameters on the record.
-- **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`.
+- **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`. Only `admin` exists under that name so far.
 - **Simulator**: ADR-0014's simulator exists in `sim/` (issue #6); its baselines and metrics (#7) and the CI regression run (#31) don't yet. It comes before the ADR-0008/0009 model work: develop and validate model changes against it.
 
 ## Commands
@@ -61,20 +61,22 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 
 **Layering** (in `backend/src/clearwise/`):
 - `domain/` is pure logic: no database, HTTP or Redis imports. Keep it that way; everything the optimiser needs is in `OptimisationProblem`.
-- `services/` holds use cases and raises `NotFoundError` / `ForbiddenError` / `InvalidRequestError` (`services/errors.py`); `main.py` maps them to 404/403/422. Services don't raise `HTTPException`.
-- `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `Curves`, `AppSettings`, `StoreUser`, `CentralUser`, …).
+- `services/` holds use cases and raises `NotFoundError` / `ForbiddenError` / `InvalidRequestError` / `ConflictError` (`services/errors.py`); `main.py` maps them to 404/403/422/409. Services don't raise `HTTPException`.
+- `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `Curves`, `AppSettings`, `StoreUser`, `CentralUser`, `AdminUser`, …).
 - `schemas/` are Pydantic API models; `db/models.py` are SQLAlchemy tables.
 - `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`compute_curves`, `create_recommendation` with `trading_day=`, `record_action`), so don't copy recommend logic into it. `python -m clearwise.sim` runs in a scratch Postgres schema that is dropped afterwards.
 
 **Records are append-only.** `Recommendation` rows are never updated or deleted from application code; a colleague's response (applied / overridden / skipped) is a separate `RecommendationAction` row. A `Recommendation` stores its full config, request and response JSON, and idempotent retries return the stored `response`. Stock movements are the same: `StockEvent` rows (stock add, sale, waste at expiry, damage, adjustment to a count, per store × product × expiry date, signed `quantity`) are never changed, stock on hand is their sum (`services/stock.stock_on_hand`), and every input path goes through `services/stock.ingest_stock_events` (ADR-0016), which skips ids already stored.
 
-**Auth** (`auth/users.py`): roles are `store` (scoped to one `store_id`; creates recommendations and records actions) and `central` (read-only, all stores). Real OIDC isn't implemented. With `CLEARWISE_DEV_AUTH=true` the backend trusts `X-Dev-User` / `X-Dev-Role` / `X-Dev-Store` headers, and the app refuses to start with dev auth in production. The frontend sends these from `src/api/devUser.ts`, and tests use `tests/helpers.py` (`as_store()`, `as_central()`).
+**The one exception is admin data management** (ADR-0017, `services/admin.py`, routes under `/api/v1/admin`): an admin can create, change and delete products and change and delete stock events. Every such change writes an `AdminAuditEntry` (`admin_audit_log`: who, table, row, before and after as JSON) in the same transaction, and uploads write one `import` entry. Any new admin write must do the same. Recommendations and actions are not editable by anyone.
+
+**Auth** (`auth/users.py`): roles are `store` (scoped to one `store_id`; creates recommendations and records actions), `central` (read-only, all stores) and `admin` (all stores; CSV uploads and data management). Real OIDC isn't implemented. With `CLEARWISE_DEV_AUTH=true` the backend trusts `X-Dev-User` / `X-Dev-Role` / `X-Dev-Store` headers, and the app refuses to start with dev auth in production. The frontend sends these from `src/api/devUser.ts`, and tests use `tests/helpers.py` (`as_store()`, `as_central()`, `as_admin()`).
 
 **Config**: settings are `CLEARWISE_*` env vars (`config.py`, `.env.example`). Rounds, discount ladder, salvage value and fallback schedule come from settings by default and can be overridden per request via `ProblemConfig`.
 
 **Tests**: `tests/conftest.py` builds the app with `create_app()` and overrides `get_db` (a fresh schema per test via `Base.metadata.create_all`) and `get_curve_store` (an `InMemoryCurveStore` fixture, `curves`). To exercise the model path, put curves into that fixture.
 
-**Frontend** (`frontend/src/`): React + React Query + `openapi-fetch`. The typed client is in `api/client.ts`. `store/` holds the mobile-first colleague screens and `central/` the desktop review screens, which are read-only for now (no write actions from the central UI). Both are lazy-loaded routes in `App.tsx`, so store devices never download the review screens.
+**Frontend** (`frontend/src/`): React + React Query + `openapi-fetch`. The typed client is in `api/client.ts`. `store/` holds the mobile-first colleague screens and `central/` the desktop review screens, which are read-only for now (no write actions from the central UI). `admin/` holds the admin data screens (one tab per dataset with upload, browse, edit and delete, plus the change history). All three are lazy-loaded routes in `App.tsx`, so store devices never download the review or admin screens.
 
 ## Extension points
 

@@ -22,3 +22,4 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0014](0014-simulator-and-benchmarks.md) | A demand simulator for development, testing and benchmarks | Accepted |
 | [0015](0015-trunk-based-development-with-release-branches.md) | Trunk-based development on `main`, with a release branch per minor version | Proposed |
 | [0016](0016-stock-event-ledger.md) | Stock is an append-only ledger of events per batch | Proposed |
+| [0017](0017-admin-data-management-with-audit-trail.md) | Administrators can correct stored data, with an audit trail | Proposed |

@@ -10,7 +10,7 @@ from clearwise.config import get_settings
 from clearwise.db.models import Product
 from clearwise.domain.demand import DemandCurve, ProductFeatures
 from clearwise.models.reference import ReferenceDemandModel
-from tests.helpers import as_central, as_store
+from tests.helpers import as_admin, as_central, as_store
 
 
 def add_product(db: Session) -> Product:
@@ -148,7 +148,30 @@ def test_csv_import(client: TestClient, db: Session) -> None:
     response = client.post(
         "/api/v1/catalog/products/import",
         files={"file": ("products.csv", csv, "text/csv")},
-        headers=as_central(),
+        headers=as_admin(),
     )
     assert response.json() == {"created": 1, "updated": 0, "errors": []}
     assert db.get(Product, "2001").attributes == {"typical_daily_units": "30"}
+
+
+def test_csv_import_overwrites_products_with_the_same_id(client: TestClient, db: Session) -> None:
+    add_product(db)
+
+    def upload(csv: str) -> dict:
+        return client.post(
+            "/api/v1/catalog/products/import",
+            files={"file": ("products.csv", csv, "text/csv")},
+            headers=as_admin(),
+        ).json()
+
+    # An id already stored is overwritten, and a repeat within one file keeps the last row.
+    result = upload(
+        "id,name,base_price\n1001,Chicken thighs 900g,4.25\n"
+        "3001,Oat milk,1.80\n3001,Oat milk 1L,1.95\n"
+    )
+    assert result == {"created": 1, "updated": 2, "errors": []}
+    db.expire_all()
+    assert db.get(Product, "1001").name == "Chicken thighs 900g"  # type: ignore[union-attr]
+    assert db.get(Product, "1001").barcode is None  # type: ignore[union-attr]
+    assert db.get(Product, "3001").base_price == Decimal("1.95")  # type: ignore[union-attr]
+    assert client.get("/api/v1/admin/products", headers=as_admin()).json()["total"] == 2

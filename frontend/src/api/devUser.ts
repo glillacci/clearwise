@@ -2,7 +2,7 @@
 // TODO(auth): replace with a real login: built-in accounts or store-device PIN, or OIDC when the
 // retailer enables it (ADR-0012).
 
-export type DevUser = { userId: string; role: "store" | "central"; storeId?: string };
+export type DevUser = { userId: string; role: "store" | "central" | "admin"; storeId?: string };
 
 const KEY = "clearwise.devUser";
 
@@ -10,7 +10,11 @@ export const DEV_USERS: DevUser[] = [
   { userId: "colleague-1", role: "store", storeId: "store-001" },
   { userId: "colleague-2", role: "store", storeId: "store-002" },
   { userId: "reviewer-1", role: "central" },
+  { userId: "admin-1", role: "admin" },
 ];
+
+export const homePath = (user: DevUser) =>
+  user.role === "store" ? "/store" : user.role === "admin" ? "/admin" : "/review";
 
 export function getDevUser(): DevUser {
   try {
