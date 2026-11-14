@@ -8,3 +8,7 @@ class ForbiddenError(Exception):
 
 class InvalidRequestError(Exception):
     pass
+
+
+class ConflictError(Exception):
+    pass

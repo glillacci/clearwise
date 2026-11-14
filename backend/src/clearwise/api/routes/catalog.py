@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 
-from clearwise.api.deps import CentralUser, DbSession, User
+from clearwise.api.deps import AdminUser, DbSession, User
 from clearwise.db.models import Product
 from clearwise.schemas.catalog import ImportResult, ProductOut
-from clearwise.services import catalog
+from clearwise.services import admin, catalog
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -26,6 +26,8 @@ def get_product(db: DbSession, user: User, product_id: str) -> Product:
 
 
 @router.post("/products/import", response_model=ImportResult)
-async def import_products(db: DbSession, user: CentralUser, file: UploadFile) -> ImportResult:
-    """Upload a product CSV. TODO(auth): a dedicated admin role rather than central reviewers."""
-    return catalog.import_csv(db, await file.read())
+async def import_products(db: DbSession, user: AdminUser, file: UploadFile) -> ImportResult:
+    """Upload a product CSV. Products already stored are overwritten with the file's values."""
+    result = catalog.import_csv(db, await file.read())
+    admin.record_import(db, user, "products", file.filename, result)
+    return result

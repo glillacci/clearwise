@@ -10,7 +10,7 @@ from clearwise.config import get_settings
 from clearwise.db.models import Product
 from clearwise.domain.demand import DemandCurve, ProductFeatures
 from clearwise.models.reference import ReferenceDemandModel
-from tests.helpers import as_central, as_store
+from tests.helpers import as_admin, as_central, as_store
 
 
 def add_product(db: Session) -> Product:
@@ -148,7 +148,7 @@ def test_csv_import(client: TestClient, db: Session) -> None:
     response = client.post(
         "/api/v1/catalog/products/import",
         files={"file": ("products.csv", csv, "text/csv")},
-        headers=as_central(),
+        headers=as_admin(),
     )
     assert response.json() == {"created": 1, "updated": 0, "errors": []}
     assert db.get(Product, "2001").attributes == {"typical_daily_units": "30"}

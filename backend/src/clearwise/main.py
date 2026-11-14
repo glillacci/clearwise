@@ -7,9 +7,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from clearwise.api.routes import catalog, config, health, recommendations, review, stock
+from clearwise.api.routes import admin, catalog, config, health, recommendations, review, stock
 from clearwise.config import get_settings
-from clearwise.services.errors import ForbiddenError, InvalidRequestError, NotFoundError
+from clearwise.services.errors import (
+    ConflictError,
+    ForbiddenError,
+    InvalidRequestError,
+    NotFoundError,
+)
 
 API_PREFIX = "/api/v1"
 
@@ -30,6 +35,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     for router in (
+        admin.router,
         config.router,
         catalog.router,
         recommendations.router,
@@ -49,6 +55,10 @@ def create_app() -> FastAPI:
     @app.exception_handler(InvalidRequestError)
     async def invalid(_: Request, exc: InvalidRequestError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=422)
+
+    @app.exception_handler(ConflictError)
+    async def conflict(_: Request, exc: ConflictError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=409)
 
     if settings.static_dir.is_dir():
         _mount_frontend(app, settings.static_dir)

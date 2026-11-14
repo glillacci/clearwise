@@ -44,6 +44,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products
+         * @description Every product, or those matching a product code, barcode or part of a name.
+         */
+        get: operations["list_products_api_v1_admin_products_get"];
+        put?: never;
+        /** Create Product */
+        post: operations["create_product_api_v1_admin_products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Product
+         * @description Refused with 409 while stock events refer to the product.
+         */
+        delete: operations["delete_product_api_v1_admin_products__product_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Product */
+        patch: operations["update_product_api_v1_admin_products__product_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/stock-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stock Events */
+        get: operations["list_stock_events_api_v1_admin_stock_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stock-events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Stock Event */
+        delete: operations["delete_stock_event_api_v1_admin_stock_events__event_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Stock Event */
+        patch: operations["update_stock_event_api_v1_admin_stock_events__event_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit
+         * @description Changes made by administrators, newest first.
+         */
+        get: operations["list_audit_api_v1_admin_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config": {
         parameters: {
             query?: never;
@@ -109,7 +206,7 @@ export interface paths {
         put?: never;
         /**
          * Import Products
-         * @description Upload a product CSV. TODO(auth): a dedicated admin role rather than central reviewers.
+         * @description Upload a product CSV. Products already stored are overwritten with the file's values.
          */
         post: operations["import_products_api_v1_catalog_products_import_post"];
         delete?: never;
@@ -221,8 +318,7 @@ export interface paths {
         /**
          * Import Stock Events
          * @description Upload a CSV of stock events (stock additions, sales, waste, damage and adjustments).
-         *     Rows whose id was already imported are skipped. TODO(auth): a dedicated admin role rather
-         *     than central reviewers, and store-scoped imports.
+         *     Rows whose id was already imported are skipped. TODO(auth): store-scoped imports.
          */
         post: operations["import_stock_events_api_v1_stock_events_import_post"];
         delete?: never;
@@ -267,6 +363,41 @@ export interface components {
             /** Applied Price */
             applied_price?: number | string | null;
         };
+        /** AuditEntryOut */
+        AuditEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** User Id */
+            user_id: string;
+            /**
+             * Table Name
+             * @enum {string}
+             */
+            table_name: "products" | "stock_events";
+            /** Row Id */
+            row_id: string | null;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "create" | "update" | "delete" | "import";
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** Body_import_products_api_v1_catalog_products_import_post */
         Body_import_products_api_v1_catalog_products_import_post: {
             /** File */
@@ -291,10 +422,43 @@ export interface components {
             /** Errors */
             errors: string[];
         };
+        /** Page[AuditEntryOut] */
+        Page_AuditEntryOut_: {
+            /** Items */
+            items: components["schemas"]["AuditEntryOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[ProductOut] */
+        Page_ProductOut_: {
+            /** Items */
+            items: components["schemas"]["ProductOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[RecommendationRow] */
         Page_RecommendationRow_: {
             /** Items */
             items: components["schemas"]["RecommendationRow"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** Page[StockEventOut] */
+        Page_StockEventOut_: {
+            /** Items */
+            items: components["schemas"]["StockEventOut"][];
             /** Total */
             total: number;
             /** Page */
@@ -341,6 +505,26 @@ export interface components {
              */
             fallback_schedule: number[];
         };
+        /** ProductCreate */
+        ProductCreate: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Base Price */
+            base_price: number | string;
+            /** Barcode */
+            barcode?: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Attributes
+             * @default {}
+             */
+            attributes: {
+                [key: string]: unknown;
+            };
+        };
         /** ProductOut */
         ProductOut: {
             /** Id */
@@ -357,6 +541,24 @@ export interface components {
             attributes: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ProductUpdate
+         * @description Only the fields sent are changed. The product code itself cannot be changed.
+         */
+        ProductUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Base Price */
+            base_price?: number | string | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Attributes */
+            attributes?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** RecommendRequest */
         RecommendRequest: {
@@ -537,6 +739,64 @@ export interface components {
             /** Latest Action */
             latest_action: ("applied" | "overridden" | "skipped") | null;
         };
+        /** StockEventOut */
+        StockEventOut: {
+            /** Id */
+            id: string;
+            /** Store Id */
+            store_id: string;
+            /** Product Id */
+            product_id: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "stock_add" | "sale" | "waste" | "damage" | "adjustment";
+            /** Quantity */
+            quantity: number;
+            /** Full Price */
+            full_price: string;
+            /** Reduced Price */
+            reduced_price: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Ingested At
+             * Format: date-time
+             */
+            ingested_at: string;
+        };
+        /**
+         * StockEventUpdate
+         * @description Only the fields sent are changed, and the result must be a valid ``StockEventV1``.
+         *     The event id cannot be changed.
+         */
+        StockEventUpdate: {
+            /** Store Id */
+            store_id?: string | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Expiry Date */
+            expiry_date?: string | null;
+            /** Event Type */
+            event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment") | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Full Price */
+            full_price?: number | string | null;
+            /** Reduced Price */
+            reduced_price?: number | string | null;
+            /** Occurred At */
+            occurred_at?: string | null;
+        };
         /** StockIngestResult */
         StockIngestResult: {
             /** Created */
@@ -630,12 +890,307 @@ export interface operations {
             };
         };
     };
+    list_products_api_v1_admin_products_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ProductOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_product_api_v1_admin_products_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_product_api_v1_admin_products__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_product_api_v1_admin_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stock_events_api_v1_admin_stock_events_get: {
+        parameters: {
+            query?: {
+                store_id?: string | null;
+                product_id?: string | null;
+                event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment") | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_StockEventOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_stock_event_api_v1_admin_stock_events__event_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_stock_event_api_v1_admin_stock_events__event_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockEventUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_api_v1_admin_audit_get: {
+        parameters: {
+            query?: {
+                table?: ("products" | "stock_events") | null;
+                row_id?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditEntryOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_config_api_v1_config_get: {
         parameters: {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -670,7 +1225,7 @@ export interface operations {
             };
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -703,7 +1258,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path: {
@@ -738,7 +1293,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -775,7 +1330,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -812,7 +1367,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path: {
@@ -859,7 +1414,7 @@ export interface operations {
             };
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -892,7 +1447,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path: {
@@ -931,7 +1486,7 @@ export interface operations {
             };
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;
@@ -964,7 +1519,7 @@ export interface operations {
             query?: never;
             header?: {
                 "x-dev-user"?: string | null;
-                "x-dev-role"?: ("store" | "central") | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
                 "x-dev-store"?: string | null;
             };
             path?: never;

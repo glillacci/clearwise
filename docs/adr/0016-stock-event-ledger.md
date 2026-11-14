@@ -34,7 +34,7 @@ Chosen option: "An append-only ledger of stock events".
   - `damage`: stock discarded because it was damaged. Negative. It is separate from `waste` because damage is not a pricing outcome: waste measures how well clearance pricing worked, and counting damage as waste would distort that measure and the learning signal.
   - `adjustment`: the stock counted in store differs from the ledger. The quantity is the counted stock minus the recorded stock, so it can be positive or negative, but not zero. It covers miscounts, theft and errors in earlier events.
 - A check constraint enforces each sign. Stock on hand for a batch is `SUM(quantity)` grouped by store, product and expiry date.
-- Events are never updated or deleted. Ingesting an `id` that is already stored is a no-op, even if the values differ, so a reload is harmless.
+- Events are never updated or deleted. Ingesting an `id` that is already stored is a no-op, even if the values differ, so a reload is harmless. The one exception is a correction by an administrator, which is recorded in an audit log ([ADR-0017](0017-admin-data-management-with-audit-trail.md)).
 - `occurred_at` must carry a UTC offset. A timestamp without one is rejected until stores have time zones.
 - Every input path validates rows against the versioned `StockEventV1` schema and calls one ingest function. The first path is a CSV upload.
 

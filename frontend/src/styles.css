@@ -62,6 +62,9 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
 }
 .brand { color: inherit; font-weight: 700; text-decoration: none; }
 .topbar-meta { opacity: 0.8; white-space: nowrap; }
+.topnav { display: flex; gap: 1rem; }
+.topnav a { color: inherit; opacity: 0.75; text-decoration: none; }
+.topnav a.active { opacity: 1; text-decoration: underline; text-underline-offset: 0.3em; }
 .dev-switch { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
 .dev-switch select { font: inherit; min-height: 36px; padding: 0.25rem 0.5rem; max-width: 12rem; }
 @media (max-width: 30rem) {
@@ -72,7 +75,7 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
 .field { display: grid; gap: 0.25rem; }
 .field > span { font-size: 0.875rem; color: var(--muted); }
 .field.inline { display: flex; align-items: center; gap: 0.5rem; }
-input, select {
+input, select, textarea {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
@@ -95,6 +98,7 @@ button {
 }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--go); border-color: var(--go); color: var(--go-ink); font-weight: 700; }
+button.danger { border-color: var(--danger); color: var(--danger); }
 button.wide { width: 100%; }
 button.link { border: 0; background: none; min-height: auto; padding: 0; text-decoration: underline; color: var(--ink); }
 
@@ -160,3 +164,21 @@ tbody tr:hover, tbody tr.selected { background: var(--paper); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
+
+/* Admin data: the review layout, plus tabs, an upload row and an edit form in the side panel */
+.tabs { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; min-height: 44px; color: var(--muted); }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--go); color: var(--ink); font-weight: 700; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.toolbar button, .upload button { min-height: 40px; }
+.upload { display: grid; gap: 0.5rem; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.upload-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.upload input[type="file"] { border: 0; padding: 0; min-height: auto; background: none; max-width: 100%; }
+.upload p, .upload ul { margin: 0; }
+.upload ul { padding-left: 1.25rem; max-height: 10rem; overflow-y: auto; }
+.form { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+.form input, .form select, .form textarea { min-height: 40px; padding: 0.5rem; width: 100%; }
+.form textarea { font-family: ui-monospace, monospace; font-size: 0.875rem; resize: vertical; }
+.form-actions { display: flex; gap: 0.5rem; justify-content: space-between; }
+.form-actions button { min-height: 40px; }
+.change { margin: 0; font-family: ui-monospace, monospace; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }

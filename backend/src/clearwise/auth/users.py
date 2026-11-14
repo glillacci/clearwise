@@ -3,10 +3,11 @@
 Roles:
 - ``store``: a store colleague. Can create recommendations and see their own store's history.
 - ``central``: a central team reviewer. Read-only access to every store.
+- ``admin``: an administrator. Sees every store, uploads data and corrects stored data (ADR-0017).
 
 TODO(auth): built-in accounts for admins and central reviewers, store-device login with a
 colleague picker and PIN, and optional OIDC with the retailer's identity provider mapping groups
-to roles; roles become ``store_colleague`` / ``central_reviewer`` / ``admin`` (ADR-0012).
+to roles; ``store`` and ``central`` become ``store_colleague`` / ``central_reviewer`` (ADR-0012).
 Map the result to ``CurrentUser``. Until then, development mode trusts the ``X-Dev-User``,
 ``X-Dev-Role`` and ``X-Dev-Store`` headers. Never enable dev auth in production.
 """
@@ -18,7 +19,7 @@ from pydantic import BaseModel
 
 from clearwise.config import Settings, get_settings
 
-Role = Literal["store", "central"]
+Role = Literal["store", "central", "admin"]
 
 
 class CurrentUser(BaseModel):
@@ -27,7 +28,7 @@ class CurrentUser(BaseModel):
     store_id: str | None = None
 
     def can_view_store(self, store_id: str) -> bool:
-        return self.role == "central" or self.store_id == store_id
+        return self.role in ("central", "admin") or self.store_id == store_id
 
 
 def get_current_user(
