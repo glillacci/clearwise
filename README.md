@@ -1,8 +1,9 @@
-<p align="center">
-  <img alt="ClearWise: open-source clearance pricing optimisation" src="docs/brand/png/clearwise-social-preview.png">
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/clearwise-logo-reversed.svg">
+    <img alt="ClearWise" src="docs/brand/svg/clearwise-logo.svg" width="320">
+  </picture>
 </p>
-
-# ClearWise
 
 Open-source clearance pricing for perishable grocery. A store colleague scans a product with a
 short date, enters how many are on the shelf, and gets the reduced price to apply now, plus the
