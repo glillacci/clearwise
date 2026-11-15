@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/clearwise-logo-reversed.svg">
+    <img alt="ClearWise" src="docs/brand/svg/clearwise-logo.svg" width="320">
+  </picture>
+</p>
+
 # ClearWise
 
 Open-source clearance pricing for perishable grocery. A store colleague scans a product with a
