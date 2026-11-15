@@ -39,6 +39,7 @@ If the artwork changes, update it here first, then re-copy. Don't edit the artwo
 | `svg/favicon.svg` | Modern favicon; switches to reversed colours when the browser is in dark mode |
 | `favicon.ico`, `png/favicon-16.png`, `png/favicon-32.png` | Fallback favicons |
 | `png/clearwise-logo-1200w.png`, `png/clearwise-logo-reversed-1200w.png` | For places that don't take SVG |
+| `png/clearwise-social-preview.png`, `svg/clearwise-social-preview.svg` | GitHub social preview, 1280×640. The PNG is uploaded under Settings → General → Social preview; the SVG is its source |
 
 The wordmark is converted to outlines, so the files don't need the font installed.
 
