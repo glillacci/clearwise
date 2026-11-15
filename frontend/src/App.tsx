@@ -3,6 +3,8 @@ import { Suspense, lazy, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
 import { DEV_USERS, getDevUser, homePath, setDevUser, type DevUser } from "./api/devUser";
+import logoReversed from "./assets/logo-reversed.svg";
+import logo from "./assets/logo.svg";
 
 // Route-level code splitting: store devices never download the review or admin screens.
 const AdminData = lazy(() => import("./admin/AdminData"));
@@ -17,7 +19,11 @@ export default function App() {
     <div className="shell">
       <header className="topbar">
         <NavLink to={home} className="brand">
-          ClearWise
+          {/* The top bar is dark in light mode and light in dark mode, so the logo variants swap. */}
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcSet={logo} />
+            <img src={logoReversed} alt="ClearWise" width={120} height={28} />
+          </picture>
         </NavLink>
         {user.role === "store" && <span className="topbar-meta">{user.storeId}</span>}
         {user.role === "admin" && (

@@ -60,7 +60,8 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
   background: var(--ink);
   color: var(--paper);
 }
-.brand { color: inherit; font-weight: 700; text-decoration: none; }
+.brand { display: flex; align-items: center; flex: none; }
+.brand img { display: block; height: 28px; width: auto; }
 .topbar-meta { opacity: 0.8; white-space: nowrap; }
 .topnav { display: flex; gap: 1rem; }
 .topnav a { color: inherit; opacity: 0.75; text-decoration: none; }
