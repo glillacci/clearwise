@@ -78,6 +78,14 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 
 **Frontend** (`frontend/src/`): React + React Query + `openapi-fetch`. The typed client is in `api/client.ts`. `store/` holds the mobile-first colleague screens and `central/` the desktop review screens, which are read-only for now (no write actions from the central UI). `admin/` holds the admin data screens (one tab per dataset with upload, browse, edit and delete, plus the change history). All three are lazy-loaded routes in `App.tsx`, so store devices never download the review or admin screens.
 
+## Brand
+
+- Brand assets live in `docs/brand/`, documented in `docs/brand/README.md`. These are the originals.
+- The web app holds copies; keep them in sync if the originals change: `frontend/public/` has `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` (app icon 180), `icon-192.png` and `icon-512.png`; `frontend/src/assets/` has `logo.svg` and `logo-reversed.svg`.
+- Never edit the artwork by hand.
+- Colours: ink `#0E1A2B`, accent `#0F766E` on light backgrounds, `#2DD4BF` on dark.
+- Fonts: Space Grotesk 600 for the wordmark only; Inter for the UI.
+
 ## Extension points
 
 - New demand model: implement the `DemandModel` protocol in `domain/demand.py` (return mean demand of shape `(len(rounds), len(discounts))`) and register it in `models/registry.py`. Select it with the `demand_model_name`/`demand_model_version` settings.
