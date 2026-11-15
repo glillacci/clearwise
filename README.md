@@ -1,4 +1,4 @@
-<p align="center">
+<p align="left">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/svg/clearwise-logo-reversed.svg">
     <img alt="ClearWise" src="docs/brand/svg/clearwise-logo.svg" width="320">
