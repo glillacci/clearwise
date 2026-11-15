@@ -5,8 +5,6 @@
   </picture>
 </p>
 
-# ClearWise
-
 Open-source clearance pricing for perishable grocery. A store colleague scans a product with a
 short date, enters how many are on the shelf, and gets the reduced price to apply now, plus the
 plan for later rounds if it doesn't sell. Central teams review every recommendation and what
