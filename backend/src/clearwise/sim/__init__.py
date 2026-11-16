@@ -7,6 +7,7 @@
   baseline (``run_baseline``).
 - ``report``: what happened, per day and product, and its metrics.
 - ``compare``: policies run on the same days, measured against a shop that never reduces.
+- ``regression``: the short comparison CI runs, checked against ``benchmarks/regression.json``.
 
 Run it with ``python -m clearwise.sim`` (or ``make sim``).
 """
