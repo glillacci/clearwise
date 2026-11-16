@@ -11,7 +11,7 @@ Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in
 The code predates some ADRs, so parts of it describe the design they replace:
 - **Demand and pricing**: ADR-0008 replaces the overnight `DemandModel` curves and the `fallback` ladder below with a per-product dynamic Gamma-Poisson posterior (priors from category defaults stand in for the fallback; no MLflow). ADR-0009 adds Thompson sampling per request, per-batch decisions and storing the sampled parameters on the record.
 - **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`. Only `admin` exists under that name so far.
-- **Simulator**: ADR-0014's simulator exists in `sim/` (issue #6); its baselines and metrics (#7) and the CI regression run (#31) don't yet. It comes before the ADR-0008/0009 model work: develop and validate model changes against it.
+- **Simulator**: ADR-0014's simulator exists in `sim/`, with its baselines, metrics and policy comparison; the CI regression run (#31) doesn't yet. It comes before the ADR-0008/0009 model work: develop and validate model changes against it (`make sim args="--compare --seeds 20"`).
 
 ## Commands
 
@@ -28,9 +28,10 @@ make worker             # Celery worker + beat
 make lint               # ruff check, ruff format --check, pyright, tsc -b
 make format             # ruff format + ruff check --fix
 make sim args="--days 28"  # simulated shop through the real recommend path (needs Postgres)
+make sim args="--compare --seeds 20"  # ClearWise against the baselines on the same days
 ```
 
-Tests (run from `backend/`). Optimiser/fallback and simulator demand tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
+Tests (run from `backend/`). Optimiser/fallback and simulator demand and baseline tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
 
 ```bash
 docker compose exec db createdb -U clearwise clearwise_test   # once
@@ -64,7 +65,7 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 - `services/` holds use cases and raises `NotFoundError` / `ForbiddenError` / `InvalidRequestError` / `ConflictError` (`services/errors.py`); `main.py` maps them to 404/403/422/409. Services don't raise `HTTPException`.
 - `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `Curves`, `AppSettings`, `StoreUser`, `CentralUser`, `AdminUser`, …).
 - `schemas/` are Pydantic API models; `db/models.py` are SQLAlchemy tables.
-- `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`compute_curves`, `create_recommendation` with `trading_day=`, `record_action`), so don't copy recommend logic into it. `python -m clearwise.sim` runs in a scratch Postgres schema that is dropped afterwards.
+- `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`compute_curves`, `create_recommendation` with `trading_day=`, `record_action`), so don't copy recommend logic into it. `sim/baselines.py` holds the policies ClearWise is compared with (fixed ladder, pacing rule; no reductions is the reference): pure, deciding only from what a colleague sees at the shelf, and run without a database. `sim/compare.py` measures policies run on the same shop, days and seeds against the no-reductions run. `python -m clearwise.sim` runs ClearWise policies in a scratch Postgres schema that is dropped afterwards.
 
 **Records are append-only.** `Recommendation` rows are never updated or deleted from application code; a colleague's response (applied / overridden / skipped) is a separate `RecommendationAction` row. A `Recommendation` stores its full config, request and response JSON, and idempotent retries return the stored `response`. Stock movements are the same: `StockEvent` rows (stock add, sale, waste at expiry, damage, adjustment to a count, per store × product × expiry date, signed `quantity`) are never changed, stock on hand is their sum (`services/stock.stock_on_hand`), and every input path goes through `services/stock.ingest_stock_events` (ADR-0016), which skips ids already stored.
 

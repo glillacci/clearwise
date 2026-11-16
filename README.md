@@ -88,9 +88,19 @@ shocks, drift, price response), plus behaviour the model doesn't assume (overdis
 substitution between products), so the results can be checked honestly. It needs Postgres
 (`make services`) and works in a scratch schema that it drops afterwards.
 
+`--compare` runs ClearWise and three baselines on the same days: no reductions, a fixed discount
+per round (`ladder`), and a rule that reduces deeper the further sales are behind the clock
+(`pacing`). Each is measured against the shop that never reduces: waste, sell-through, average
+discount, the revenue recovered (revenue above that shop's, also as a share of the full-price
+value of what it wasted), and the days recovery takes to settle after a cold start or a demand
+shift. One simulated shop is noisy, so pool seeds with `--seeds`; time to settle needs at least
+10. The baselines alone need no database.
+
 ```bash
 make sim args="--days 28 --seed 1"             # see --help for the options
 make sim args="--policy fallback --json sim.json"   # no curves; full report as JSON
+make sim args="--days 56 --compare --seeds 20"      # the baselines against ClearWise
+make sim args="--compare ladder pacing"             # baselines only: no Postgres needed
 ```
 
 Shops are configurable: pass a `ShopConfig` (`backend/src/clearwise/sim/shop.py`) as JSON with

@@ -45,7 +45,7 @@ format: ## Format the backend code
 test: ## Run backend tests (API tests need CLEARWISE_TEST_DATABASE_URL)
 	$(BACKEND) uv run pytest
 
-sim: ## Run the demand simulator (needs Postgres): make sim args="--days 28 --json sim.json"
+sim: ## Run the demand simulator: make sim args="--days 28 --json sim.json" or args="--compare"
 	$(BACKEND) uv run python -m clearwise.sim $(args)
 
 image: ## Build the Docker image locally
