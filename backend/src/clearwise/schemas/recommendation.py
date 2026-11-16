@@ -8,22 +8,32 @@ from typing import Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 Channel = Literal["web", "handheld", "api"]
-Source = Literal["model", "fallback"]
+Source = Literal["model", "prior"]
+"""``prior``: nothing has been learned about the product yet (or not for this configuration's
+rounds), so the plan comes from its starting assumptions."""
 ActionType = Literal["applied", "overridden", "skipped"]
+
+
+_CLOCK = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+def minutes(clock: str) -> int:
+    """``"10:30"`` -> 630."""
+    hours, mins = clock.split(":")
+    return int(hours) * 60 + int(mins)
 
 
 class ProblemConfig(BaseModel):
     """How reductions work for a store. Defaults come from settings; requests may override."""
 
+    opens: str = Field(pattern=_CLOCK, description="Opening time, e.g. '08:00'")
+    closes: str = Field(pattern=_CLOCK, description="Closing time: the deadline for the day")
     rounds: list[str] = Field(min_length=1, description="Reduction rounds, e.g. ['10:00', '18:00']")
     discount_ladder: list[float] = Field(
         min_length=1, description="Allowed discounts as fractions, ascending, starting at 0"
     )
     salvage_value_per_unit: float = Field(
         description="Value of each unit left at the end of the day; negative for a waste cost"
-    )
-    fallback_schedule: list[float] = Field(
-        description="Target discount per round when no demand curve is available"
     )
 
     @model_validator(mode="after")
@@ -32,9 +42,16 @@ class ProblemConfig(BaseModel):
             raise ValueError("discount_ladder must be strictly ascending")
         if not all(0 <= d < 1 for d in self.discount_ladder):
             raise ValueError("discount_ladder values must be in [0, 1)")
-        if len(self.fallback_schedule) != len(self.rounds):
-            raise ValueError("fallback_schedule needs one entry per round")
+        times = [minutes(t) for t in self.boundaries]
+        if times != sorted(set(times)):
+            raise ValueError("rounds must be strictly ascending, between opens and closes")
         return self
+
+    @property
+    def boundaries(self) -> list[str]:
+        """The times that cut the day into intervals: opening, each round, closing. Demand is
+        learned per interval (``domain.posterior``)."""
+        return [self.opens, *self.rounds, self.closes]
 
 
 class RecommendRequest(BaseModel):
@@ -64,6 +81,20 @@ class PlanStepOut(BaseModel):
     expected_sales: float | None = None
 
 
+class DemandOut(BaseModel):
+    """The demand parameters the plan was computed with: one draw from what has been learned
+    about the product (ADR-0009). Stored with the record, so the plan can be reproduced."""
+
+    rates: list[float] = Field(
+        description="Units demanded at full price in each interval of a normal day: opening to "
+        "the first round, each round to the next, the last round to closing"
+    )
+    theta: float = Field(
+        description="Price response: a discount d multiplies demand by e^(theta d)"
+    )
+    factor: float = Field(description="The day's shop-wide multiplier (day of week)")
+
+
 class RecommendResponse(BaseModel):
     recommendation_id: uuid.UUID
     created_at: datetime
@@ -78,7 +109,8 @@ class RecommendResponse(BaseModel):
     expected_value: float | None = None
     baseline_value: float | None = None
     expected_leftover: float | None = None
-    curve_version: str | None = None
+    demand: DemandOut
+    model_version: int | None = None
 
 
 class ActionRequest(BaseModel):

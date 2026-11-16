@@ -1,10 +1,11 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 
 from clearwise.api.deps import DbSession, User
+from clearwise.schemas.recommendation import Source
 from clearwise.schemas.review import Page, RecommendationDetail, RecommendationRow, Summary
 from clearwise.services import review
 
@@ -17,7 +18,7 @@ def list_recommendations(
     user: User,
     store_id: str | None = None,
     product_id: str | None = None,
-    source: Literal["model", "fallback"] | None = None,
+    source: Source | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
     page: Annotated[int, Query(ge=1)] = 1,

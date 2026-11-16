@@ -23,3 +23,4 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0015](0015-trunk-based-development-with-release-branches.md) | Trunk-based development on `main`, with a release branch per minor version | Proposed |
 | [0016](0016-stock-event-ledger.md) | Stock is an append-only ledger of events per batch | Proposed |
 | [0017](0017-admin-data-management-with-audit-trail.md) | Administrators can correct stored data, with an audit trail | Proposed |
+| [0018](0018-learn-the-intraday-profile-per-product.md) | Learn each product's intraday profile, as one demand rate per interval | Proposed |

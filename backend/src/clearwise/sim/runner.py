@@ -7,10 +7,11 @@ prices. Whatever is left at closing is waste.
 
 Where the discount comes from is the policy:
 
-- ``model`` and ``fallback`` (``run_simulation``) are ClearWise itself: the overnight job
-  (``services.curves.compute_curves``) caches demand curves for the day, unless the policy is
-  ``fallback``; the colleague asks ``services.recommend.create_recommendation`` and records what
-  they did with ``record_action``.
+- ``model`` and ``prior`` (``run_simulation``) are ClearWise itself. The shop records what it
+  bakes as stock events; the colleague asks ``services.recommend.create_recommendation`` and
+  records what they did with ``record_action``, marks products found sold out at a round, and
+  counts the leftovers at closing (``services.stock.count_stock``). After closing, unless the
+  policy is ``prior``, ``services.demand.update_demand`` learns from the day.
 - ``none``, ``ladder`` and ``pacing`` (``run_baseline``) are the baselines in ``sim.baselines``.
   They don't touch the database.
 
@@ -25,19 +26,20 @@ import logging
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
-from typing import Literal, get_args
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal, Protocol, get_args
 
 import numpy as np
 from sqlalchemy.orm import Session
 
 from clearwise.auth.users import CurrentUser
-from clearwise.cache.curves import InMemoryCurveStore
 from clearwise.config import Settings
 from clearwise.db.models import Product
 from clearwise.schemas.recommendation import ActionRequest, ActionType, RecommendRequest
-from clearwise.services.curves import compute_curves
+from clearwise.schemas.stock import CountRequest, StockEventV1
+from clearwise.services.demand import update_demand
 from clearwise.services.recommend import create_recommendation, record_action
+from clearwise.services.stock import count_stock, ingest_stock_events
 from clearwise.sim.baselines import Baseline, FixedLadder, PacingRule, Shelf
 from clearwise.sim.demand import ShopDemand
 from clearwise.sim.report import (
@@ -51,8 +53,8 @@ from clearwise.sim.shop import ShopConfig, SimProduct, generate_products, minute
 
 logger = logging.getLogger(__name__)
 
-Policy = Literal["model", "fallback"]
-"""ClearWise itself, with or without overnight curves."""
+Policy = Literal["model", "prior"]
+"""ClearWise itself: learning from each day, or never learning beyond its priors."""
 BaselineName = Literal["none", "ladder", "pacing"]
 POLICIES: tuple[str, ...] = (*get_args(BaselineName), *get_args(Policy))
 
@@ -63,7 +65,7 @@ class _Ask:
 
     store_id: str
     product: SimProduct
-    day: date
+    at: datetime
     round_index: int
     stock: int
     stocked: int
@@ -78,6 +80,18 @@ class _Advice:
     source: RoundSource
 
 
+class _Ledger(Protocol):
+    """Where a shop priced by ClearWise records its stock, as a real shop would."""
+
+    def added(self, products: Sequence[SimProduct], units: Sequence[int], at: datetime) -> None:
+        """Stock put out: the morning bake or a restock."""
+        ...
+
+    def counted(self, product: SimProduct, stock: int, discount: float, at: datetime) -> None:
+        """A count outside a recommendation request: sold out at a round, or at closing."""
+        ...
+
+
 @dataclass
 class _Run:
     shop: ShopConfig
@@ -87,10 +101,12 @@ class _Run:
     colleagues: np.random.Generator
     advise: Callable[[_Ask], _Advice] | None = None
     """Where reductions come from; ``None`` for a shop that never reduces."""
+    ledger: _Ledger | None = None
+    """Set for ClearWise policies; baselines keep no records."""
 
 
 def _new_run(shop: ShopConfig, seed: int) -> _Run:
-    seeds = np.random.SeedSequence(seed).spawn(4)
+    seeds = np.random.SeedSequence(seed).spawn(5)
     products = generate_products(shop, np.random.default_rng(seeds[0]))
     return _Run(
         shop=shop,
@@ -111,19 +127,25 @@ def run_simulation(
     policy: Policy = "model",
 ) -> SimulationReport:
     """Simulate ``days`` trading days from ``start``, priced by ClearWise. ``db`` should be a
-    scratch database: the run writes its catalog and every recommendation and action into it."""
+    scratch database: the run writes its catalog, stock events and every recommendation and
+    action into it. Each run is a store of its own there, so runs don't learn from each other.
+    """
     run = _new_run(shop, seed)
-    settings = shop.settings()
-    curves = InMemoryCurveStore()
-    user = CurrentUser(user_id="sim-colleague", role="store", store_id=shop.store_id)
-    run.advise = lambda ask: _recommend(db, curves, settings, user, ask)
+    store_id = f"{shop.store_id}-{uuid.uuid4().hex[:8]}"
+    settings = shop.settings(store_id)
+    config = shop.problem_config()
+    user = CurrentUser(user_id="sim-colleague", role="store", store_id=store_id)
+    # The draws behind each recommendation come from the run's seed, so a run is reproducible.
+    sampling = np.random.default_rng(np.random.SeedSequence(seed).spawn(5)[4])
+    run.advise = lambda ask: _recommend(db, settings, user, sampling, ask)
+    run.ledger = _Records(db, user)
     _load_catalog(db, run.products)
     reports = []
     for day_index in range(days):
         day = start + timedelta(days=day_index)
-        if policy == "model":
-            compute_curves(db, settings, day, curves)
         reports.append(_run_day(run, day_index, day))
+        if policy == "model":
+            update_demand(db, settings, config, store_id, day)
         logger.info("Simulated %s (%s)", day, policy)
     return SimulationReport(
         seed=seed, policy=policy, shop=shop, products=run.products, days=reports
@@ -179,10 +201,10 @@ def run_policies(
     db: Session | None = None,
 ) -> list[SimulationReport]:
     """Run each named policy (see ``POLICIES``) on the same shop, days and seed. ``db`` is only
-    needed for ``model`` and ``fallback``."""
+    needed for ``model`` and ``prior``."""
     reports = []
     for name in policies:
-        if name == "model" or name == "fallback":
+        if name == "model" or name == "prior":
             if db is None:
                 raise ValueError(f"The {name} policy needs a database")
             reports.append(run_simulation(db, shop, days=days, start=start, seed=seed, policy=name))
@@ -208,8 +230,51 @@ def _load_catalog(db: Session, products: list[SimProduct]) -> None:
     db.commit()
 
 
+class _Records:
+    """The shop's stock records, written through the same services as a real shop's."""
+
+    def __init__(self, db: Session, user: CurrentUser) -> None:
+        self._db, self._user = db, user
+
+    def added(self, products: Sequence[SimProduct], units: Sequence[int], at: datetime) -> None:
+        assert self._user.store_id is not None
+        ingest_stock_events(
+            self._db,
+            [
+                StockEventV1(
+                    id=f"sim:{uuid.uuid4()}",
+                    store_id=self._user.store_id,
+                    product_id=product.product_id,
+                    expiry_date=at.date(),
+                    event_type="stock_add",
+                    quantity=int(quantity),
+                    full_price=product.base_price,
+                    reduced_price=None,
+                    occurred_at=at,
+                )
+                for product, quantity in zip(products, units, strict=True)
+            ],
+        )
+
+    def counted(self, product: SimProduct, stock: int, discount: float, at: datetime) -> None:
+        assert self._user.store_id is not None
+        request = CountRequest(
+            count_id=uuid.uuid4(),
+            store_id=self._user.store_id,
+            product_id=product.product_id,
+            expiry_date=at.date(),
+            stock=stock,
+            current_discount=discount,
+        )
+        count_stock(self._db, self._user, request, at=at)
+
+
 def _clock(mins: int) -> str:
     return f"{mins // 60:02d}:{mins % 60:02d}"
+
+
+def _at(day: date, mins: int) -> datetime:
+    return datetime.combine(day, time(mins // 60, mins % 60), tzinfo=UTC)
 
 
 def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
@@ -225,6 +290,10 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
     stock = bake - later
     opening = stock.copy()
     stocked = stock.copy()
+    # What the shop's records say is on the shelf: the last stock put out or counted.
+    recorded = stock.copy()
+    if run.ledger is not None:
+        run.ledger.added(products, stock.tolist(), _at(day, minutes(shop.opens)))
 
     base_price = np.array([float(p.base_price) for p in products])
     price = base_price.copy()
@@ -245,16 +314,26 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
     round_at = {start: r for r, (start, _) in enumerate(demand.round_slots())}
 
     for slot, slot_start in enumerate(demand.slot_starts):
+        now = _at(day, int(slot_start))
         if slot == restock_slot:
             stock += later
             stocked += later
+            recorded += later
+            if run.ledger is not None and later.any():
+                arriving = np.flatnonzero(later)
+                run.ledger.added([products[j] for j in arriving], later[arriving].tolist(), now)
         if slot in round_at and run.advise is not None:
+            if run.ledger is not None:
+                # The colleague marks what they find sold out; the rest is counted as they ask.
+                for j in np.flatnonzero((stock == 0) & (recorded > 0)):
+                    run.ledger.counted(products[j], 0, float(discount[j]), now)
+            recorded[:] = stock
             for j in np.flatnonzero(stock > 0):
                 applied = run.colleagues.random() < shop.compliance
                 ask = _Ask(
                     store_id=shop.store_id,
                     product=products[j],
-                    day=day,
+                    at=now,
                     round_index=round_at[slot],
                     stock=int(stock[j]),
                     stocked=int(stocked[j]),
@@ -287,6 +366,13 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
             if sold_out_at[j] is None:
                 sold_out_at[j] = _clock(int(slot_start) + shop.slot_minutes)
 
+    if run.ledger is not None:
+        # The closing count of everything the records still have on the shelf.
+        for j in np.flatnonzero(recorded > 0):
+            run.ledger.counted(
+                products[j], int(stock[j]), float(discount[j]), _at(day, minutes(shop.closes))
+            )
+
     expected = demand.expected_round_demand(conditions)
     unit_cost = np.array([p.unit_cost for p in products])
     return DayReport(
@@ -317,20 +403,21 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
 
 
 def _recommend(
-    db: Session, curves: InMemoryCurveStore, settings: Settings, user: CurrentUser, ask: _Ask
+    db: Session, settings: Settings, user: CurrentUser, rng: np.random.Generator, ask: _Ask
 ) -> _Advice:
     """One colleague decision through the real recommend path, with their action recorded."""
+    assert user.store_id is not None
     request = RecommendRequest(
         request_id=uuid.uuid4(),
-        store_id=ask.store_id,
+        store_id=user.store_id,
         product_id=ask.product.product_id,
-        expiry_date=ask.day,
+        expiry_date=ask.at.date(),
         stock=ask.stock,
         round_index=ask.round_index,
         current_discount=ask.current_discount,
         channel="api",
     )
-    response = create_recommendation(db, curves, settings, user, request, trading_day=ask.day)
+    response = create_recommendation(db, settings, user, request, at=ask.at, rng=rng)
     record_action(
         db,
         user,

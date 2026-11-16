@@ -9,9 +9,9 @@ ClearWise is clearance pricing for perishable grocery: a store colleague enters 
 Significant decisions are recorded as ADRs in `docs/adr/` (MADR format; index in `docs/adr/README.md`). Read the relevant ADR before changing something it covers, and follow it over this file if they disagree. Accepted ADRs are never rewritten: a changed decision is a new ADR (copy `docs/adr/template.md` to the next number, status `proposed`) that supersedes the old one, and the index is updated.
 
 The code predates some ADRs, so parts of it describe the design they replace:
-- **Demand and pricing**: ADR-0008 replaces the overnight `DemandModel` curves and the `fallback` ladder below with a per-product dynamic Gamma-Poisson posterior (priors from category defaults stand in for the fallback; no MLflow). ADR-0009 adds Thompson sampling per request, per-batch decisions and storing the sampled parameters on the record.
+- **Demand and pricing**: the ADR-0008 posterior and ADR-0009's Thompson sampling are in place, with the intraday profile learned per product (ADR-0018). Still missing from those ADRs, each marked `TODO(model)` or `TODO(scale)`: the shop-wide footfall factor and its update during the day, priors from category defaults and setup answers, several batches of a product on sale at once, and the Redis cache of model state (ADR-0011).
 - **Auth**: ADR-0012 specifies built-in accounts, store-device login with colleague PIN, and optional OIDC, with roles `store_colleague` / `central_reviewer` / `admin`. Only `admin` exists under that name so far.
-- **Simulator**: ADR-0014's simulator exists in `sim/`, with its baselines, metrics, policy comparison and CI regression check. It comes before the ADR-0008/0009 model work: develop and validate model changes against it (`make sim args="--compare --seeds 20"`).
+- **Simulator**: ADR-0014's simulator exists in `sim/`, with its baselines, metrics, policy comparison and CI regression check. Develop and validate model changes against it (`make sim args="--compare --seeds 20"`).
 
 ## Commands
 
@@ -21,7 +21,7 @@ The code predates some ADRs, so parts of it describe the design they replace:
 make install            # uv sync + npm ci
 make services           # Postgres + Redis via docker compose
 cp .env.example backend/.env
-make migrate seed       # alembic upgrade head; demo catalog + today's curves
+make migrate seed       # alembic upgrade head; demo catalog
 make api                # uvicorn on :8000 with reload
 make web                # Vite on :5173, proxies /api and /health to :8000
 make worker             # Celery worker + beat
@@ -29,10 +29,10 @@ make lint               # ruff check, ruff format --check, pyright, tsc -b
 make format             # ruff format + ruff check --fix
 make sim args="--days 28"  # simulated shop through the real recommend path (needs Postgres)
 make sim args="--compare --seeds 20"  # ClearWise against the baselines on the same days
-make sim-check          # simulator regression check, as in CI (needs Postgres, about a minute)
+make sim-check          # simulator regression check, as in CI (needs Postgres, a few minutes)
 ```
 
-Tests (run from `backend/`). Optimiser/fallback and simulator demand, baseline and regression-check tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
+Tests (run from `backend/`). Optimiser, posterior, observation and simulator demand, baseline and regression-check tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
 
 ```bash
 docker compose exec db createdb -U clearwise clearwise_test   # once
@@ -56,28 +56,32 @@ The rules live in `.github/rulesets/*.json` (`main`, `release`, `release-tags`);
 
 One Docker image serves every role: the FastAPI app (which also serves the built React app from `CLEARWISE_STATIC_DIR`, with SPA fallback) and Celery workers (command override in `docker-compose.yml`).
 
-**Two-phase pricing — no model runs in a request.**
-1. *Overnight* (`services/curves.compute_curves`, run by `workers/tasks.py` on the schedule in `workers/celery_app.py`): `models/registry.load_model()` resolves the configured `DemandModel`, which scores every store × product over a (rounds × discount ladder) grid. Results are cached as `DemandCurve`s in Redis (`cache/curves.py`, key `curves:{day}:{store}:{product}`).
-2. *At the shelf* (`services/recommend.create_recommendation`): idempotency check on `request_id` → product lookup → read cached curve → `domain/optimiser.optimise` (stochastic DP: Poisson demand, sales capped by stock, prices never go back up, end-of-day salvage value). If there is no curve, or its rounds/discounts don't match the request config, it uses `domain/fallback.fallback_plan` and marks `source="fallback"`. Keep this path fast: never call a demand model or run heavy queries here.
+**Pricing at the shelf, learning after closing.**
+1. *At the shelf* (`services/recommend.create_recommendation`): idempotency check on `request_id` → product lookup → the stock entered is written to the ledger as a `count` event → the product's demand state (`services/demand.product_demand`, one primary-key read; only the prior if nothing is learned yet, `source="prior"`) → one parameter set drawn from the posterior with a generator seeded by the `request_id` (Thompson sampling, ADR-0009) → `domain/optimiser.optimise` (stochastic DP: Poisson demand, sales capped by stock, prices never go back up, end-of-day salvage value). The draw and the state version are stored on the record. Keep this path fast: no learning and no heavy queries here.
+2. *After closing* (`services/demand.update_demand`, run nightly by `workers/tasks.py` on the schedule in `workers/celery_app.py`, once per store and day): `domain/observations.observe` turns each batch's stock events into what sold between counts, and `domain/posterior` updates the product's state (`demand_states`) and the store's day-of-week factors (`store_demand_states`).
+
+**The demand model** (`domain/posterior.py`, ADR-0008 and ADR-0018): the rounds cut the day into intervals (opening to the first round, round to round, last round to closing; `ProblemConfig.boundaries`). Sales in an interval are Poisson with mean `rate[interval] × day factor × exp(theta × discount)`. Each interval's rate has a Gamma posterior for each value of a small `theta` grid; a sell-out is a censored observation; old evidence is discounted daily. State is stored with its boundaries, and a product whose stored boundaries differ from the request's configuration is priced from its prior.
+
+**Counts are the model's data** (ADR-0016): demand is observed between two `count` events, so anything that should teach the model must reach the ledger as one. A recommendation request writes a count; the closing count and products found sold out go to `POST /api/v1/stock/counts` (`services/stock.count_stock`). A count stores counted minus recorded stock and may be zero. Without a closing count, the last interval of the day is not learned from.
 
 The optimiser plans across all remaining rounds, but only the first step (`Plan.now`) is acted on. Each round sends a fresh request with the actual remaining stock and current discount, and the plan is re-optimised from there. Later steps in the response are shown for information only.
 
 **Layering** (in `backend/src/clearwise/`):
 - `domain/` is pure logic: no database, HTTP or Redis imports. Keep it that way; everything the optimiser needs is in `OptimisationProblem`.
 - `services/` holds use cases and raises `NotFoundError` / `ForbiddenError` / `InvalidRequestError` / `ConflictError` (`services/errors.py`); `main.py` maps them to 404/403/422/409. Services don't raise `HTTPException`.
-- `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `Curves`, `AppSettings`, `StoreUser`, `CentralUser`, `AdminUser`, …).
+- `api/routes/` is thin (validation and auth). Dependencies are injected via the `Annotated` aliases in `api/deps.py` (`DbSession`, `AppSettings`, `StoreUser`, `CentralUser`, `AdminUser`, …).
 - `schemas/` are Pydantic API models; `db/models.py` are SQLAlchemy tables.
-- `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`compute_curves`, `create_recommendation` with `trading_day=`, `record_action`), so don't copy recommend logic into it. `sim/baselines.py` holds the policies ClearWise is compared with (fixed ladder, pacing rule; no reductions is the reference): pure, deciding only from what a colleague sees at the shelf, and run without a database. `sim/compare.py` measures policies run on the same shop, days and seeds against the no-reductions run. `python -m clearwise.sim` runs ClearWise policies in a scratch Postgres schema that is dropped afterwards.
+- `sim/` is the demand simulator (ADR-0014). `sim/shop.py` and `sim/demand.py` are the hidden truth: pure, and never imported by application code. `sim/runner.py` drives the real services (`ingest_stock_events`, `create_recommendation` with `at=` and `rng=`, `record_action`, `count_stock`, `update_demand`), each run as a store of its own, so don't copy recommend or learning logic into it. `sim/baselines.py` holds the policies ClearWise is compared with (fixed ladder, pacing rule; no reductions is the reference): pure, deciding only from what a colleague sees at the shelf, and run without a database. `sim/compare.py` measures policies run on the same shop, days and seeds against the no-reductions run. `python -m clearwise.sim` runs ClearWise policies in a scratch Postgres schema that is dropped afterwards.
 
-**Records are append-only.** `Recommendation` rows are never updated or deleted from application code; a colleague's response (applied / overridden / skipped) is a separate `RecommendationAction` row. A `Recommendation` stores its full config, request and response JSON, and idempotent retries return the stored `response`. Stock movements are the same: `StockEvent` rows (stock add, sale, waste at expiry, damage, adjustment to a count, per store × product × expiry date, signed `quantity`) are never changed, stock on hand is their sum (`services/stock.stock_on_hand`), and every input path goes through `services/stock.ingest_stock_events` (ADR-0016), which skips ids already stored.
+**Records are append-only.** `Recommendation` rows are never updated or deleted from application code; a colleague's response (applied / overridden / skipped) is a separate `RecommendationAction` row. A `Recommendation` stores its full config, request and response JSON, and idempotent retries return the stored `response`. Stock movements are the same: `StockEvent` rows (stock add, sale, waste at expiry, damage, adjustment, count; per store × product × expiry date, signed `quantity`) are never changed, stock on hand is their sum (`services/stock.stock_on_hand`), and every input path goes through `services/stock.ingest_stock_events` (ADR-0016), which skips ids already stored.
 
-**The one exception is admin data management** (ADR-0017, `services/admin.py`, routes under `/api/v1/admin`): an admin can create, change and delete products and change and delete stock events. Every such change writes an `AdminAuditEntry` (`admin_audit_log`: who, table, row, before and after as JSON) in the same transaction, and uploads write one `import` entry. Any new admin write must do the same. Recommendations and actions are not editable by anyone.
+**The one exception is admin data management** (ADR-0017, `services/admin.py`, routes under `/api/v1/admin`): an admin can create, change and delete products and change and delete stock events. Every such change writes an `AdminAuditEntry` (`admin_audit_log`: who, table, row, before and after as JSON) in the same transaction, and uploads write one `import` entry. Any new admin write must do the same. Recommendations and actions are not editable by anyone. Demand state (`DemandState`, `StoreDemandState`) is model state, not a record: `services/demand.py` updates it in place and nothing else writes it.
 
 **Auth** (`auth/users.py`): roles are `store` (scoped to one `store_id`; creates recommendations and records actions), `central` (read-only, all stores) and `admin` (all stores; CSV uploads and data management). Real OIDC isn't implemented. With `CLEARWISE_DEV_AUTH=true` the backend trusts `X-Dev-User` / `X-Dev-Role` / `X-Dev-Store` headers, and the app refuses to start with dev auth in production. The frontend sends these from `src/api/devUser.ts`, and tests use `tests/helpers.py` (`as_store()`, `as_central()`, `as_admin()`).
 
-**Config**: settings are `CLEARWISE_*` env vars (`config.py`, `.env.example`). Rounds, discount ladder, salvage value and fallback schedule come from settings by default and can be overridden per request via `ProblemConfig`.
+**Config**: settings are `CLEARWISE_*` env vars (`config.py`, `.env.example`). Opening hours, rounds, discount ladder and salvage value come from settings by default and can be overridden per request via `ProblemConfig`. The prior's strength and the forgetting factor are settings too (`demand_*`).
 
-**Tests**: `tests/conftest.py` builds the app with `create_app()` and overrides `get_db` (a fresh schema per test via `Base.metadata.create_all`) and `get_curve_store` (an `InMemoryCurveStore` fixture, `curves`). To exercise the model path, put curves into that fixture.
+**Tests**: `tests/conftest.py` builds the app with `create_app()` and overrides `get_db` (a fresh schema per test via `Base.metadata.create_all`). To exercise the learned-model path, ingest stock events with counts for a day and call `update_demand` (see `test_a_learned_product_is_priced_from_its_model`).
 
 **Frontend** (`frontend/src/`): React + React Query + `openapi-fetch`. The typed client is in `api/client.ts`. `store/` holds the mobile-first colleague screens and `central/` the desktop review screens, which are read-only for now (no write actions from the central UI). `admin/` holds the admin data screens (one tab per dataset with upload, browse, edit and delete, plus the change history). All three are lazy-loaded routes in `App.tsx`, so store devices never download the review or admin screens.
 
@@ -91,5 +95,5 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 
 ## Extension points
 
-- New demand model: implement the `DemandModel` protocol in `domain/demand.py` (return mean demand of shape `(len(rounds), len(discounts))`) and register it in `models/registry.py`. Select it with the `demand_model_name`/`demand_model_version` settings.
-- Handheld integrations call `POST /api/v1/recommendations` with a client-generated `request_id` and `channel="handheld"`, then `POST /api/v1/recommendations/{id}/actions`.
+- Where a product's demand starts: `services/demand.prior` (today the `typical_daily_units` attribute spread evenly over opening hours).
+- Handheld integrations call `POST /api/v1/recommendations` with a client-generated `request_id` and `channel="handheld"`, then `POST /api/v1/recommendations/{id}/actions`, and `POST /api/v1/stock/counts` for closing counts and sold-out products.

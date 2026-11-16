@@ -23,21 +23,26 @@ class Settings(BaseSettings):
     oidc_issuer_url: str | None = None
     oidc_audience: str | None = None
 
-    # Stores to precompute curves for.
+    # Stores whose demand models the nightly job updates.
     # TODO(stores): replace with a stores table (with timezone and per-store configuration).
     store_ids: list[str] = ["store-001", "store-002"]
 
-    # Demand model used by the nightly curve job.
-    demand_model_name: str = "reference"
-    demand_model_version: str = "0.1.0"
-    curve_ttl_seconds: int = 60 * 60 * 36
+    # Demand learning (ADR-0008). TODO(model): priors per category and from the owner's setup
+    # answers; until then a product starts from its ``typical_daily_units`` attribute.
+    demand_prior_daily_units: float = 8.0
+    """Units a product is assumed to sell on a normal day if its attributes don't say."""
+    demand_prior_shape: float = 2.0
+    """How firmly a product's starting demand is held (``domain.posterior.Prior.shape``)."""
+    demand_forgetting: float = 0.97
+    """Daily discount factor on old evidence: a memory of about ``1 / (1 - factor)`` days."""
 
     # Default problem configuration, used when a request doesn't supply one.
     # TODO(config): move to a per-retailer / per-store configuration table.
+    default_opens: str = "08:00"
+    default_closes: str = "21:00"
     default_rounds: list[str] = ["10:00", "14:00", "18:00", "20:00"]
     default_discount_ladder: list[float] = [0.0, 0.1, 0.25, 0.5, 0.75]
     default_salvage_value_per_unit: float = -0.05
-    default_fallback_schedule: list[float] = [0.1, 0.25, 0.5, 0.75]
 
 
 @lru_cache

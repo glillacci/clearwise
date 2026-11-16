@@ -1,35 +1,37 @@
 """Creates a recommendation: the real-time path a store colleague hits at the shelf.
 
-Flow: idempotency check -> catalog lookup -> cached demand curve (or fallback) -> optimiser
--> append-only record -> response. Keep this path fast: no model calls, no heavy queries.
+Flow: idempotency check -> catalog lookup -> the stock entered goes to the ledger as a count ->
+the product's demand posterior -> one sampled parameter set -> optimiser -> append-only record ->
+response. Keep this path fast: a few primary-key reads and one small dynamic programme; learning
+happens after the day is over (``services.demand``).
 """
 
 import logging
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from time import perf_counter
 
+import numpy as np
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from clearwise.auth.users import CurrentUser
-from clearwise.cache.curves import CurveStore
 from clearwise.config import Settings
 from clearwise.db.models import Product, Recommendation, RecommendationAction
-from clearwise.domain.demand import DemandCurve
-from clearwise.domain.fallback import fallback_plan
 from clearwise.domain.optimiser import OptimisationProblem, Plan, optimise
 from clearwise.schemas.recommendation import (
     ActionOut,
     ActionRequest,
+    DemandOut,
     PlanStepOut,
     ProblemConfig,
     RecommendRequest,
     RecommendResponse,
     Source,
 )
+from clearwise.services import demand, stock
 from clearwise.services.errors import ForbiddenError, InvalidRequestError, NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -38,10 +40,11 @@ logger = logging.getLogger(__name__)
 def default_config(settings: Settings) -> ProblemConfig:
     # TODO(config): load per-retailer and per-store configuration from the database.
     return ProblemConfig(
+        opens=settings.default_opens,
+        closes=settings.default_closes,
         rounds=settings.default_rounds,
         discount_ladder=settings.default_discount_ladder,
         salvage_value_per_unit=settings.default_salvage_value_per_unit,
-        fallback_schedule=settings.default_fallback_schedule,
     )
 
 
@@ -51,25 +54,18 @@ def _discount_index(discount: float, ladder: list[float]) -> int:
     return candidates[-1] if candidates else 0
 
 
-def _curve_matches(curve: DemandCurve, config: ProblemConfig) -> bool:
-    return list(curve.rounds) == config.rounds and list(curve.discounts) == config.discount_ladder
-
-
-def _trading_day() -> date:
-    # TODO(timezones): use the store's local date, not the server's.
-    return date.today()
-
-
 def create_recommendation(
     db: Session,
-    curves: CurveStore,
     settings: Settings,
     user: CurrentUser,
     req: RecommendRequest,
     *,
-    trading_day: date | None = None,
+    at: datetime | None = None,
+    rng: np.random.Generator | None = None,
 ) -> RecommendResponse:
-    """``trading_day`` defaults to today; the simulator passes the simulated day."""
+    """``at`` defaults to now, and the demand parameters are drawn with a generator seeded by
+    the ``request_id``. The simulator passes the simulated time and its own generator.
+    """
     started = perf_counter()
     if user.role != "store" or user.store_id != req.store_id:
         raise ForbiddenError("Recommendations can only be created by colleagues of that store")
@@ -86,37 +82,52 @@ def create_recommendation(
     if req.round_index >= len(config.rounds):
         raise InvalidRequestError("round_index out of range for the store's reduction rounds")
 
+    # TODO(timezones): use the store's local time, not UTC.
+    at = at or datetime.now(UTC)
+    # The stock the colleague entered is a count: what demand learning observes (ADR-0016).
+    stock.record_count(
+        db,
+        event_id=f"count:{req.request_id}",
+        store_id=req.store_id,
+        product=product,
+        expiry_date=req.expiry_date,
+        counted=req.stock,
+        current_discount=req.current_discount,
+        at=at,
+    )
+
+    # Thompson sampling (ADR-0009): plan with one draw from what has been learned, so uncertain
+    # products get varied prices and the price response can be learned. The draw is stored with
+    # the record.
+    learned = demand.product_demand(db, settings, req.store_id, product, config)
+    factor = demand.day_factor(db, req.store_id, at.date())
+    parameters = learned.posterior.sample(rng or np.random.default_rng(req.request_id.int))
+    source: Source = "prior" if learned.version is None else "model"
+
     # TODO(optimiser): batches expiring after today need a multi-day horizon.
-    base_price = float(product.base_price)
-    current_index = _discount_index(req.current_discount, config.discount_ladder)
-    curve = curves.get(trading_day or _trading_day(), req.store_id, req.product_id)
-
-    source: Source
-    if curve is not None and _curve_matches(curve, config):
-        plan = optimise(
-            OptimisationProblem(
-                base_price=base_price,
-                stock=req.stock,
-                discounts=config.discount_ladder,
-                expected_demand=curve.expected_demand[req.round_index :],
-                current_discount_index=current_index,
-                salvage_value_per_unit=config.salvage_value_per_unit,
-            )
-        )
-        source, curve_version = "model", curve.version_tag
-    else:
-        if curve is not None:
-            logger.warning("Curve for %s/%s doesn't match config", req.store_id, req.product_id)
-        plan = fallback_plan(
-            base_price=base_price,
+    # Interval r + 1 runs from round r to the next round, or to closing.
+    plan = optimise(
+        OptimisationProblem(
+            base_price=float(product.base_price),
+            stock=req.stock,
             discounts=config.discount_ladder,
-            schedule=config.fallback_schedule,
-            round_index=req.round_index,
-            current_discount_index=current_index,
+            expected_demand=parameters.demand(
+                config.discount_ladder, start=req.round_index + 1, factor=factor
+            ),
+            current_discount_index=_discount_index(req.current_discount, config.discount_ladder),
+            salvage_value_per_unit=config.salvage_value_per_unit,
         )
-        source, curve_version = "fallback", None
+    )
 
-    response = _build_response(req, product, config, plan, source, curve_version)
+    response = _build_response(
+        req,
+        product,
+        config,
+        plan,
+        source,
+        DemandOut(rates=list(parameters.rates), theta=parameters.theta, factor=factor),
+        learned.version,
+    )
     record = Recommendation(
         id=response.recommendation_id,
         request_id=req.request_id,
@@ -128,7 +139,7 @@ def create_recommendation(
         round_session_id=req.round_session_id,
         round_index=req.round_index,
         source=source,
-        curve_version=curve_version,
+        model_version=learned.version,
         recommended_discount=response.recommended_discount,
         recommended_price=response.recommended_price,
         expected_value=plan.expected_value,
@@ -159,7 +170,8 @@ def _build_response(
     config: ProblemConfig,
     plan: Plan,
     source: Source,
-    curve_version: str | None,
+    parameters: DemandOut,
+    model_version: int | None,
 ) -> RecommendResponse:
     steps = [
         PlanStepOut(
@@ -185,7 +197,8 @@ def _build_response(
         expected_value=plan.expected_value,
         baseline_value=plan.baseline_value,
         expected_leftover=plan.expected_leftover,
-        curve_version=curve_version,
+        demand=parameters,
+        model_version=model_version,
     )
 
 

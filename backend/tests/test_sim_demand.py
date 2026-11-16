@@ -33,7 +33,7 @@ def test_config_rejects_rounds_outside_opening_hours() -> None:
     with pytest.raises(ValidationError):
         ShopConfig(rounds=["10:15", "14:00", "18:00", "20:00"])  # not on a 30-minute slot
     with pytest.raises(ValidationError):
-        ShopConfig(rounds=["10:00", "14:00"])  # fallback schedule has four entries
+        ShopConfig(rounds=["14:00", "10:00"])  # not in order
 
 
 def test_profiles_spread_each_day_over_opening_hours() -> None:

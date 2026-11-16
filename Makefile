@@ -19,7 +19,7 @@ migrate: ## Apply database migrations
 migration: ## Create a migration from model changes: make migration m="add stores table"
 	$(BACKEND) uv run alembic revision --autogenerate -m "$(m)"
 
-seed: ## Load the demo catalog and today's demand curves
+seed: ## Load the demo catalog
 	$(BACKEND) uv run python -m clearwise.scripts.seed
 
 api: ## Run the API with auto-reload on :8000

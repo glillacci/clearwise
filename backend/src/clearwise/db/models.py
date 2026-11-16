@@ -55,8 +55,9 @@ class Recommendation(Base):
     round_session_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     round_index: Mapped[int]
     source: Mapped[str] = mapped_column(String(16))
-    """``model`` or ``fallback``."""
-    curve_version: Mapped[str | None] = mapped_column(String(255))
+    """``model``, or ``prior`` if nothing had been learned about the product yet."""
+    model_version: Mapped[int | None]
+    """Version of the product's ``DemandState`` used; none for ``prior``."""
     recommended_discount: Mapped[float]
     recommended_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     expected_value: Mapped[float | None]
@@ -92,19 +93,21 @@ class StockEvent(Base):
     for audited corrections by an administrator (ADR-0017).
 
     The stock of a batch is the sum of ``quantity`` over its events: additions are positive;
-    sales, waste and damage negative; adjustments either. Prices are per unit.
+    sales, waste and damage negative; adjustments and counts either, and a count may be zero.
+    Prices are per unit.
     """
 
     __tablename__ = "stock_events"
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('stock_add', 'sale', 'waste', 'damage', 'adjustment')",
+            "event_type IN ('stock_add', 'sale', 'waste', 'damage', 'adjustment', 'count')",
             name="ck_stock_events_event_type",
         ),
         CheckConstraint(
             "(event_type = 'stock_add' AND quantity > 0)"
             " OR (event_type IN ('sale', 'waste', 'damage') AND quantity < 0)"
-            " OR (event_type = 'adjustment' AND quantity <> 0)",
+            " OR (event_type = 'adjustment' AND quantity <> 0)"
+            " OR event_type = 'count'",
             name="ck_stock_events_quantity_sign",
         ),
         Index("ix_stock_events_batch", "store_id", "product_id", "expiry_date"),
@@ -117,14 +120,51 @@ class StockEvent(Base):
     expiry_date: Mapped[date]
     event_type: Mapped[str] = mapped_column(String(16))
     """``stock_add``, ``sale``, ``waste`` (discarded at expiry), ``damage`` (discarded because
-    damaged) or ``adjustment`` (counted stock differs from the ledger)."""
+    damaged), ``adjustment`` (counted stock differs from the ledger) or ``count`` (a routine
+    count at a round or at closing, as the difference from the ledger)."""
     quantity: Mapped[int]
     full_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reduced_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    """The reduced price in force, if any."""
+    """The reduced price in force, if any. For a count: in force since the last count."""
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class DemandState(Base):
+    """What has been learned about one product's demand at one store (ADR-0008): model state,
+    not a record, so it is updated in place, by ``services.demand`` only. ``version`` goes up
+    with each update, and each recommendation stores the version it used.
+    """
+
+    __tablename__ = "demand_states"
+
+    store_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    product_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("products.id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int]
+    updated_through: Mapped[date]
+    """The last trading day whose stock events have been learned from."""
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    """The day's interval boundaries, the prior and the posterior (``domain.posterior``)."""
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class StoreDemandState(Base):
+    """A store's shop-wide demand factors (day of week), and how far its learning has got."""
+
+    __tablename__ = "store_demand_states"
+
+    store_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    updated_through: Mapped[date]
+    """The last trading day learned from, for the store and all its products."""
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
 

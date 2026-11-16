@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from clearwise.api.deps import AppSettings, Curves, DbSession, StoreUser
+from clearwise.api.deps import AppSettings, DbSession, StoreUser
 from clearwise.schemas.recommendation import (
     ActionOut,
     ActionRequest,
@@ -18,12 +18,11 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 def create_recommendation(
     req: RecommendRequest,
     db: DbSession,
-    curves: Curves,
     settings: AppSettings,
     user: StoreUser,
 ) -> RecommendResponse:
     """Recommend a reduction for one product batch. Idempotent on ``request_id``."""
-    return recommend.create_recommendation(db, curves, settings, user, req)
+    return recommend.create_recommendation(db, settings, user, req)
 
 
 @router.post("/{recommendation_id}/actions", response_model=ActionOut)
