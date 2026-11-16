@@ -6,8 +6,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from clearwise.db.models import Recommendation, RecommendationAction
+from clearwise.sim.compare import compare
 from clearwise.sim.report import format_summary
-from clearwise.sim.runner import run_simulation
+from clearwise.sim.runner import run_policies, run_simulation
 from clearwise.sim.shop import ShopConfig
 
 MONDAY = date(2026, 1, 5)
@@ -51,3 +52,16 @@ def test_policies_with_the_same_seed_face_the_same_days(db: Session) -> None:
         assert [(p.opening_stock, p.added, p.demand_level) for p in a.products] == [
             (p.opening_stock, p.added, p.demand_level) for p in b.products
         ]
+
+
+def test_clearwise_is_compared_with_the_baselines_on_the_same_days(db: Session) -> None:
+    shop = ShopConfig(n_products=4)
+    reports = run_policies(shop, ["none", "ladder", "model"], days=3, start=MONDAY, seed=5, db=db)
+    assert [r.products for r in reports] == [reports[0].products] * 3
+    comparison = compare(reports)
+    none, _, model = comparison.policies
+    assert model.policy == "model"
+    assert model.revenue_recovered == round(model.metrics.revenue - none.metrics.revenue, 2)
+    # Only ClearWise's reductions are recommendations on record.
+    model_rounds = [r for day in reports[2].days for p in day.products for r in p.rounds]
+    assert db.scalar(select(func.count()).select_from(Recommendation)) == len(model_rounds)

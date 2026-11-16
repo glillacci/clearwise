@@ -2,8 +2,11 @@
 
 - ``shop``: shop configuration and the generated catalog, with true demand parameters.
 - ``demand``: true customer demand, slot by slot (``ShopDemand``).
-- ``runner``: runs a shop day by day through ClearWise's services (``run_simulation``).
-- ``report``: what happened, per day and product.
+- ``baselines``: pricing policies to compare ClearWise with (a fixed ladder, a pacing rule).
+- ``runner``: runs a shop day by day through ClearWise's services (``run_simulation``) or a
+  baseline (``run_baseline``).
+- ``report``: what happened, per day and product, and its metrics.
+- ``compare``: policies run on the same days, measured against a shop that never reduces.
 
 Run it with ``python -m clearwise.sim`` (or ``make sim``).
 """

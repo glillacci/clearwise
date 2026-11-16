@@ -19,8 +19,9 @@ they replace, so check the ADR before building on existing code:
   [ADR-0009](docs/adr/0009-receding-horizon-dp-with-posterior-sampling.md) replace the overnight
   `DemandModel` curves and the fallback ladder.
 - **Auth**: [ADR-0012](docs/adr/0012-authentication.md) replaces the development auth stub.
-- **Simulator**: [ADR-0014](docs/adr/0014-simulator-and-benchmarks.md) describes a demand
-  simulator that doesn't exist yet and comes before the ADR-0008/0009 model work.
+- **Simulator**: [ADR-0014](docs/adr/0014-simulator-and-benchmarks.md) describes the demand
+  simulator in `backend/src/clearwise/sim/`. Develop and check model changes against its
+  baselines (`make sim args="--compare --seeds 20"`); its run in CI is still to come.
 
 To change a decision, don't edit an accepted ADR: copy [`template.md`](docs/adr/template.md) to
 the next number, set its status to `proposed`, and open a pull request.
