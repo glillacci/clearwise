@@ -21,7 +21,8 @@ they replace, so check the ADR before building on existing code:
 - **Auth**: [ADR-0012](docs/adr/0012-authentication.md) replaces the development auth stub.
 - **Simulator**: [ADR-0014](docs/adr/0014-simulator-and-benchmarks.md) describes the demand
   simulator in `backend/src/clearwise/sim/`. Develop and check model changes against its
-  baselines (`make sim args="--compare --seeds 20"`); its run in CI is still to come.
+  baselines (`make sim args="--compare --seeds 20"`). CI runs a short comparison (`make sim-check`)
+  and fails if the metrics in `backend/benchmarks/regression.json` get worse.
 
 To change a decision, don't edit an accepted ADR: copy [`template.md`](docs/adr/template.md) to
 the next number, set its status to `proposed`, and open a pull request.

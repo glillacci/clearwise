@@ -103,6 +103,11 @@ make sim args="--days 56 --compare --seeds 20"      # the baselines against Clea
 make sim args="--compare ladder pacing"             # baselines only: no Postgres needed
 ```
 
+CI runs a short comparison on every pull request (`make sim-check`, about a minute) and fails
+if a policy wastes more, recovers less or takes longer to settle than
+`backend/benchmarks/regression.json` expects, beyond the tolerances in that file. If a change is
+meant to move those numbers, run `make sim-check args=--update` and commit the file with it.
+
 Shops are configurable: pass a `ShopConfig` (`backend/src/clearwise/sim/shop.py`) as JSON with
 `--shop`.
 
