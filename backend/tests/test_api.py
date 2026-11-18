@@ -57,6 +57,16 @@ def test_a_new_product_is_priced_from_its_prior(client: TestClient, db: Session)
     # The sampled parameters are on the record: a rate per interval of the day.
     assert len(body["demand"]["rates"]) == 5
     assert body["demand"]["factor"] == 1.0
+    # No unit cost in the catalog: waste is costed at the default share of the base price.
+    assert Decimal(body["unit_cost"]) == Decimal("1.575")
+
+
+def test_waste_is_costed_at_the_products_unit_cost(client: TestClient, db: Session) -> None:
+    product = add_product(db)
+    product.unit_cost = Decimal("2.90")
+    db.commit()
+    response = client.post("/api/v1/recommendations", json=recommend_body(), headers=as_store())
+    assert Decimal(response.json()["unit_cost"]) == Decimal("2.90")
 
 
 def test_the_stock_entered_is_recorded_as_a_count(client: TestClient, db: Session) -> None:
@@ -187,14 +197,30 @@ def test_product_search_finds_barcodes(client: TestClient, db: Session) -> None:
 
 
 def test_csv_import(client: TestClient, db: Session) -> None:
-    csv = "id,name,base_price,category,typical_daily_units\n2001,Milk 2L,1.65,Dairy,30\n"
+    csv = (
+        "id,name,base_price,unit_cost,category,typical_daily_units\n"
+        "2001,Milk 2L,1.65,0.95,Dairy,30\n"
+        "2002,Butter,2.10,,Dairy,12\n"
+        "2003,Cream,1.20,cheap,Dairy,5\n"
+        "2004,Yoghurt,0.90,-0.1,Dairy,8\n"
+    )
     response = client.post(
         "/api/v1/catalog/products/import",
         files={"file": ("products.csv", csv, "text/csv")},
         headers=as_admin(),
     )
-    assert response.json() == {"created": 1, "updated": 0, "errors": []}
-    assert db.get(Product, "2001").attributes == {"typical_daily_units": "30"}
+    assert response.json() == {
+        "created": 2,
+        "updated": 0,
+        "errors": [
+            "Line 4: unit_cost 'cheap' is not a number",
+            "Line 5: unit_cost '-0.1' is negative",
+        ],
+    }
+    milk, butter = db.get(Product, "2001"), db.get(Product, "2002")
+    assert milk is not None and butter is not None
+    assert milk.attributes == {"typical_daily_units": "30"}
+    assert (milk.unit_cost, butter.unit_cost) == (Decimal("0.95"), None)
 
 
 def test_csv_import_overwrites_products_with_the_same_id(client: TestClient, db: Session) -> None:

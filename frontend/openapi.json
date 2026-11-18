@@ -2716,7 +2716,7 @@
           "salvage_value_per_unit": {
             "type": "number",
             "title": "Salvage Value Per Unit",
-            "description": "Value of each unit left at the end of the day; negative for a waste cost"
+            "description": "Value of each unit left at the end of the day on top of its unit cost, which is always counted as lost; negative for a disposal cost"
           }
         },
         "type": "object",
@@ -2755,6 +2755,21 @@
               }
             ],
             "title": "Base Price"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
           },
           "barcode": {
             "anyOf": [
@@ -2831,6 +2846,17 @@
             "type": "string",
             "title": "Base Price"
           },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          },
           "attributes": {
             "additionalProperties": true,
             "type": "object",
@@ -2844,6 +2870,7 @@
           "name",
           "category",
           "base_price",
+          "unit_cost",
           "attributes"
         ],
         "title": "ProductOut"
@@ -2874,6 +2901,20 @@
               }
             ],
             "title": "Base Price"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
           },
           "barcode": {
             "anyOf": [
@@ -3028,6 +3069,18 @@
             "type": "string",
             "title": "Base Price"
           },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost",
+            "description": "Cost of each unit wasted that the plan was computed with: the product's unit cost, or a share of its base price if that isn't known. Absent on records made before waste was costed (ADR-0019)."
+          },
           "source": {
             "type": "string",
             "enum": [
@@ -3060,7 +3113,8 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Value"
+            "title": "Expected Value",
+            "description": "Expected revenue minus waste cost, plus salvage, under the plan"
           },
           "baseline_value": {
             "anyOf": [
@@ -3071,7 +3125,8 @@
                 "type": "null"
               }
             ],
-            "title": "Baseline Value"
+            "title": "Baseline Value",
+            "description": "The same if the current price is kept for the rest of the day"
           },
           "expected_leftover": {
             "anyOf": [

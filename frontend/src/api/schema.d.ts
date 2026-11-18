@@ -594,7 +594,7 @@ export interface components {
             discount_ladder: number[];
             /**
              * Salvage Value Per Unit
-             * @description Value of each unit left at the end of the day; negative for a waste cost
+             * @description Value of each unit left at the end of the day on top of its unit cost, which is always counted as lost; negative for a disposal cost
              */
             salvage_value_per_unit: number;
         };
@@ -606,6 +606,8 @@ export interface components {
             name: string;
             /** Base Price */
             base_price: number | string;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
             /** Barcode */
             barcode?: string | null;
             /** Category */
@@ -630,6 +632,8 @@ export interface components {
             category: string | null;
             /** Base Price */
             base_price: string;
+            /** Unit Cost */
+            unit_cost: string | null;
             /** Attributes */
             attributes: {
                 [key: string]: unknown;
@@ -644,6 +648,8 @@ export interface components {
             name?: string | null;
             /** Base Price */
             base_price?: number | string | null;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
             /** Barcode */
             barcode?: string | null;
             /** Category */
@@ -717,6 +723,11 @@ export interface components {
             /** Base Price */
             base_price: string;
             /**
+             * Unit Cost
+             * @description Cost of each unit wasted that the plan was computed with: the product's unit cost, or a share of its base price if that isn't known. Absent on records made before waste was costed (ADR-0019).
+             */
+            unit_cost?: string | null;
+            /**
              * Source
              * @enum {string}
              */
@@ -727,9 +738,15 @@ export interface components {
             recommended_price: string;
             /** Plan */
             plan: components["schemas"]["PlanStepOut"][];
-            /** Expected Value */
+            /**
+             * Expected Value
+             * @description Expected revenue minus waste cost, plus salvage, under the plan
+             */
             expected_value?: number | null;
-            /** Baseline Value */
+            /**
+             * Baseline Value
+             * @description The same if the current price is kept for the rest of the day
+             */
             baseline_value?: number | null;
             /** Expected Leftover */
             expected_leftover?: number | null;

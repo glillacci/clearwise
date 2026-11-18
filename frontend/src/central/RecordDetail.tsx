@@ -46,6 +46,12 @@ export default function RecordDetail({ id, onClose }: { id: string; onClose: () 
         </dd>
         <dt>Based on</dt>
         <dd>{d.source === "model" ? `What the shop has sold (model version ${d.model_version ?? "unknown"})` : "A starting estimate"}</dd>
+        {response.unit_cost != null && (
+          <>
+            <dt>Waste costed at</dt>
+            <dd>{formatPrice(response.unit_cost)} a unit</dd>
+          </>
+        )}
         <dt>Response time</dt>
         <dd>{Math.round(d.latency_ms)} ms</dd>
       </dl>
@@ -61,7 +67,9 @@ export default function RecordDetail({ id, onClose }: { id: string; onClose: () 
       </ol>
       {response.expected_value != null && response.baseline_value != null && (
         <p className="muted">
-          Expected takings {formatPrice(response.expected_value)}, against{" "}
+          {/* Records from before waste was costed (no unit_cost) expected takings alone. */}
+          {response.unit_cost != null ? "Expected takings less the cost of waste" : "Expected takings"}{" "}
+          {formatPrice(response.expected_value)}, against{" "}
           {formatPrice(response.baseline_value)} without reducing further.
         </p>
       )}

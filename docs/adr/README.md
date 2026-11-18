@@ -24,3 +24,4 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0016](0016-stock-event-ledger.md) | Stock is an append-only ledger of events per batch | Proposed |
 | [0017](0017-admin-data-management-with-audit-trail.md) | Administrators can correct stored data, with an audit trail | Proposed |
 | [0018](0018-learn-the-intraday-profile-per-product.md) | Learn each product's intraday profile, as one demand rate per interval | Proposed |
+| [0019](0019-cost-waste-at-unit-cost-and-lead-with-net-yield.md) | Cost waste at the product's unit cost, and lead with net yield | Proposed |

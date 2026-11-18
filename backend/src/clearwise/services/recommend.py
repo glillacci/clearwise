@@ -48,6 +48,15 @@ def default_config(settings: Settings) -> ProblemConfig:
     )
 
 
+def unit_cost(settings: Settings, product: Product) -> Decimal:
+    """The cost of each unit of the product wasted (ADR-0019): its unit cost, or the default
+    share of its base price if that isn't known."""
+    if product.unit_cost is not None:
+        return product.unit_cost
+    share = Decimal(str(settings.default_unit_cost_share))
+    return (product.base_price * share).quantize(Decimal("0.0001"))
+
+
 def _discount_index(discount: float, ladder: list[float]) -> int:
     """Index of the deepest ladder step not exceeding the discount already applied."""
     candidates = [i for i, d in enumerate(ladder) if d <= discount + 1e-9]
@@ -103,6 +112,7 @@ def create_recommendation(
     factor = demand.day_factor(db, req.store_id, at.date())
     parameters = learned.posterior.sample(rng or np.random.default_rng(req.request_id.int))
     source: Source = "prior" if learned.version is None else "model"
+    cost = unit_cost(settings, product)
 
     # TODO(optimiser): batches expiring after today need a multi-day horizon.
     # Interval r + 1 runs from round r to the next round, or to closing.
@@ -115,6 +125,7 @@ def create_recommendation(
                 config.discount_ladder, start=req.round_index + 1, factor=factor
             ),
             current_discount_index=_discount_index(req.current_discount, config.discount_ladder),
+            unit_cost=float(cost),
             salvage_value_per_unit=config.salvage_value_per_unit,
         )
     )
@@ -125,6 +136,7 @@ def create_recommendation(
         config,
         plan,
         source,
+        cost,
         DemandOut(rates=list(parameters.rates), theta=parameters.theta, factor=factor),
         learned.version,
     )
@@ -170,6 +182,7 @@ def _build_response(
     config: ProblemConfig,
     plan: Plan,
     source: Source,
+    cost: Decimal,
     parameters: DemandOut,
     model_version: int | None,
 ) -> RecommendResponse:
@@ -190,6 +203,7 @@ def _build_response(
         product_id=product.id,
         product_name=product.name,
         base_price=product.base_price,
+        unit_cost=cost,
         source=source,
         recommended_discount=plan.now.discount,
         recommended_price=Decimal(str(plan.now.price)),

@@ -11,7 +11,7 @@ from clearwise.db.models import Product
 from clearwise.schemas.catalog import ImportResult
 
 REQUIRED_COLUMNS = {"id", "name", "base_price"}
-KNOWN_COLUMNS = REQUIRED_COLUMNS | {"barcode", "category"}
+KNOWN_COLUMNS = REQUIRED_COLUMNS | {"unit_cost", "barcode", "category"}
 
 
 def search_products(db: Session, query: str, limit: int = 20) -> list[Product]:
@@ -36,8 +36,8 @@ def search_products(db: Session, query: str, limit: int = 20) -> list[Product]:
 
 
 def import_csv(db: Session, content: bytes) -> ImportResult:
-    """Upsert products from a CSV with columns id, name, base_price and optionally barcode and
-    category. Any other column is stored in ``attributes`` (e.g. typical_daily_units).
+    """Upsert products from a CSV with columns id, name, base_price and optionally unit_cost,
+    barcode and category. Any other column is stored in ``attributes`` (e.g. typical_daily_units).
     """
     reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig")))
     missing = REQUIRED_COLUMNS - set(reader.fieldnames or [])
@@ -52,6 +52,15 @@ def import_csv(db: Session, content: bytes) -> ImportResult:
         except (InvalidOperation, TypeError):
             errors.append(f"Line {line}: base_price {row['base_price']!r} is not a number")
             continue
+        cost_cell = (row.get("unit_cost") or "").strip()
+        try:
+            cost = Decimal(cost_cell) if cost_cell else None
+        except InvalidOperation:
+            errors.append(f"Line {line}: unit_cost {cost_cell!r} is not a number")
+            continue
+        if cost is not None and cost < 0:
+            errors.append(f"Line {line}: unit_cost {cost_cell!r} is negative")
+            continue
         attributes = {
             k: v for k, v in row.items() if k not in KNOWN_COLUMNS and v not in ("", None)
         }
@@ -64,6 +73,7 @@ def import_csv(db: Session, content: bytes) -> ImportResult:
             updated += 1
         product.name = row["name"]
         product.base_price = price
+        product.unit_cost = cost
         product.barcode = row.get("barcode") or None
         product.category = row.get("category") or None
         product.attributes = attributes

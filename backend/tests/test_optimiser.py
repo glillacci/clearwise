@@ -81,6 +81,36 @@ def test_single_round_matches_closed_form() -> None:
     assert optimise(p).expected_value == pytest.approx(expected)
 
 
+def test_waste_is_costed_at_unit_cost_plus_salvage() -> None:
+    # One round at full price only: each unit left costs its unit cost, less any salvage value.
+    lam, stock, price, cost, salvage = 3.0, 6, 4.0, 1.4, -0.1
+    p = OptimisationProblem(
+        base_price=price,
+        stock=stock,
+        discounts=[0.0],
+        expected_demand=np.array([[lam]]),
+        unit_cost=cost,
+        salvage_value_per_unit=salvage,
+    )
+    expected_sold = float((_poisson_pmf(lam, 200) * np.minimum(np.arange(201), stock)).sum())
+    expected = expected_sold * price + (stock - expected_sold) * (salvage - cost)
+    assert optimise(p).expected_value == pytest.approx(expected)
+
+
+def test_a_waste_cost_makes_the_last_round_deeper() -> None:
+    # 10 left for the last hour: ignoring their cost, half price on fewer sales takes more than
+    # clearing at 75% off; with each unit wasted costing half its price, clearing pays (ADR-0019).
+    def last_round(cost: float) -> float:
+        return optimise(problem(10, [1.0], unit_cost=cost)).now.discount
+
+    assert (last_round(0.0), last_round(2.0)) == (0.5, 0.75)
+
+
+def test_rejects_a_negative_unit_cost() -> None:
+    with pytest.raises(ValueError, match="unit_cost"):
+        optimise(problem(1, [1.0], unit_cost=-1.0))
+
+
 def test_rejects_descending_ladder() -> None:
     with pytest.raises(ValueError, match="ascending"):
         optimise(

@@ -34,8 +34,9 @@ containers.
 **During a round**, a colleague enters the stock left of a product. The API records that count,
 draws one plausible set of demand parameters from what it has learned about the product, and
 runs a dynamic program over the remaining rounds. Demand is treated as Poisson, sales are capped
-by stock, prices never go back up, and stock left at the end of the day is valued at a
-configurable salvage value (negative for a waste cost). Drawing the parameters, rather than
+by stock, prices never go back up, and each unit left at the end of the day is waste that costs
+the product's unit cost (plus a configurable salvage value, negative for a disposal cost). So the
+plan weighs margin given up against waste avoided: thin-margin products clear deeper. Drawing the parameters, rather than
 using their average, means a product ClearWise is unsure about gets varied prices, which is how
 it learns the product's response to price.
 
@@ -95,11 +96,22 @@ substitution between products), so the results can be checked honestly. It needs
 
 `--compare` runs ClearWise and three baselines on the same days: no reductions, a fixed discount
 per round (`ladder`), and a rule that reduces deeper the further sales are behind the clock
-(`pacing`). Each is measured against the shop that never reduces: waste, sell-through, average
-discount, the revenue recovered (revenue above that shop's, also as a share of the full-price
-value of what it wasted), and the days recovery takes to settle after a cold start or a demand
-shift. One simulated shop is noisy, so pool seeds with `--seeds`; time to settle needs at least
-10. The baselines alone need no database.
+(`pacing`). The lead metric is **net yield**: revenue minus the unit cost of what was wasted, as a
+share of the retail value of everything stocked. It counts both what reducing takes in and the
+waste it avoids, which recovery and waste alone each leave out (ADR-0019). Alongside it: waste,
+sell-through, average discount, the revenue recovered against the shop that never reduces (also
+as a share of the full-price value of what that shop wasted), and the days net yield takes to
+settle after a cold start or a demand shift. One simulated shop is noisy, so pool seeds with
+`--seeds`; time to settle needs at least 10. The baselines alone need no database.
+
+On the benchmark scenario (42 days, 10 seeds; `backend/benchmarks/regression.json`):
+
+| Policy | Net yield | Waste (units) | Recovery |
+|---|---|---|---|
+| No reductions | 47.8% | 29,991 | 0% |
+| Fixed ladder | 65.0% | 11,922 | 23.2% |
+| Pacing rule | 64.5% | 10,833 | 19.8% |
+| ClearWise | 66.0% | 8,666 | 21.9% |
 
 ```bash
 make sim args="--days 28 --seed 1"             # see --help for the options
@@ -109,8 +121,9 @@ make sim args="--compare ladder pacing"             # baselines only: no Postgre
 ```
 
 CI runs a short comparison on every pull request (`make sim-check`, a few minutes) and fails
-if a policy wastes more, recovers less or takes longer to settle than
-`backend/benchmarks/regression.json` expects, beyond the tolerances in that file. If a change is
+if a policy's net yield is lower, or it takes longer to settle, than
+`backend/benchmarks/regression.json` expects, beyond the tolerances in that file. Waste and
+recovery are recorded there too, so changes to them show in review. If a change is
 meant to move those numbers, run `make sim-check args=--update` and commit the file with it.
 
 Shops are configurable: pass a `ShopConfig` (`backend/src/clearwise/sim/shop.py`) as JSON with
@@ -147,6 +160,10 @@ frontend/src/
 estimate starts; learning takes it from there. Without it, `CLEARWISE_DEMAND_PRIOR_DAILY_UNITS`
 is used.
 
+**Cost the waste.** Give products a `unit_cost` (what the shop pays for a unit) in the catalog
+CSV or the Data screens: it is what each unit wasted costs when planning. Products without one
+are costed at `CLEARWISE_DEFAULT_UNIT_COST_SHARE` of their price.
+
 **Change how reductions work.** Opening hours, rounds, the discount ladder and the salvage value
 come from settings (see `.env.example`) and can be overridden per request. Demand is learned for
 the stretches of the day between rounds, so changing a store's rounds starts its products again
@@ -160,7 +177,7 @@ from their starting estimates.
 
 **Load a product catalog.** Administrators can upload a CSV from the Data screens, or to
 `POST /api/v1/catalog/products/import`, with columns `id`, `name`, `base_price`, and optionally
-`barcode` and `category`. Any other column (for example `typical_daily_units`) is stored as a
+`unit_cost`, `barcode` and `category`. Any other column (for example `typical_daily_units`) is stored as a
 product attribute.
 
 **Correct stored data.** Administrators can browse, change and delete products and stock events
@@ -181,6 +198,8 @@ Settings are environment variables prefixed with `CLEARWISE_`. The main ones:
 | `CLEARWISE_DEFAULT_OPENS`, `CLEARWISE_DEFAULT_CLOSES` | 08:00, 21:00 | Opening hours; closing is the deadline |
 | `CLEARWISE_DEFAULT_ROUNDS` | four rounds | Reduction round times |
 | `CLEARWISE_DEFAULT_DISCOUNT_LADDER` | 0 to 75% | Allowed discounts |
+| `CLEARWISE_DEFAULT_UNIT_COST_SHARE` | 0.35 | Unit cost as a share of price, for products without a `unit_cost` |
+| `CLEARWISE_DEFAULT_SALVAGE_VALUE_PER_UNIT` | −0.05 | Value of each unit wasted on top of its cost; negative for a disposal cost |
 | `CLEARWISE_DEMAND_FORGETTING` | 0.97 | Daily discount on old evidence: a memory of about 33 days |
 
 Real authentication (OIDC, with Keycloak as the self-hosted default) is not implemented yet, so

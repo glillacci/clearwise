@@ -10,12 +10,14 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from clearwise.schemas.stock import StockEventType
 
 Price = Field(ge=0, max_digits=12, decimal_places=2)
+Cost = Field(None, ge=0, max_digits=12, decimal_places=4)
 
 
 class ProductCreate(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=255)
     base_price: Decimal = Price
+    unit_cost: Decimal | None = Cost
     barcode: str | None = Field(None, max_length=32)
     category: str | None = Field(None, max_length=128)
     attributes: dict[str, Any] = {}
@@ -26,6 +28,7 @@ class ProductUpdate(BaseModel):
 
     name: str | None = None
     base_price: Decimal | None = None
+    unit_cost: Decimal | None = None
     barcode: str | None = None
     category: str | None = None
     attributes: dict[str, Any] | None = None

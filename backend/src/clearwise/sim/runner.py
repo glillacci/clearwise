@@ -27,6 +27,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Literal, Protocol, get_args
 
 import numpy as np
@@ -224,6 +225,7 @@ def _load_catalog(db: Session, products: list[SimProduct]) -> None:
                 name=p.name,
                 category=p.category,
                 base_price=p.base_price,
+                unit_cost=Decimal(str(round(p.unit_cost, 4))),
                 attributes={"typical_daily_units": p.catalog_rate},
             )
         )
@@ -391,6 +393,7 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
                 markdown=round(float(sold[j] * base_price[j] - revenue[j]), 2),
                 leftover=int(stock[j]),
                 waste_cost=round(float(stock[j] * unit_cost[j]), 2),
+                stocked_value=round(float(stocked[j] * base_price[j]), 2),
                 lost_sales=int(lost[j]),
                 sold_out_at=sold_out_at[j],
                 demand_level=round(float(conditions.level[j]), 3),

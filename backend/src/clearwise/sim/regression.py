@@ -5,11 +5,14 @@
 
 The benchmark file holds a scenario (a shop, days, seeds and policies), the metrics each policy
 is expected to reach on it, and how much worse each may get. CI runs the check on every pull
-request. It fails when a policy's waste, recovery or time to converge (see ``sim.compare``) is
-worse than expected by more than the tolerance; that includes the baselines, whose numbers only
-move when the simulator itself changes. Better numbers pass, with a reminder to ``--update`` so
-the improvement becomes the new floor. Commit the updated file with the change that caused it,
-so the effect of a change on the metrics is reviewed along with its code.
+request. It fails when a policy's net yield (the lead metric, ADR-0019) or time to converge (see
+``sim.compare``) is worse than expected by more than the tolerance; that includes the baselines,
+whose numbers only move when the simulator itself changes. Waste and recovery are recorded too,
+so a change in either shows in the file's diff, but on their own they don't fail the check: a
+change that wastes more to recover more, or the reverse, is judged by its net yield. Better
+numbers pass, with a reminder to ``--update`` so the improvement becomes the new floor. Commit
+the updated file with the change that caused it, so the effect of a change on the metrics is
+reviewed along with its code.
 """
 
 from __future__ import annotations
@@ -48,17 +51,18 @@ class Scenario(BaseModel):
 class Tolerance(BaseModel):
     """How much worse than expected a metric may be before the check fails."""
 
-    waste_units: float = Field(ge=0)
-    """Relative: 0.05 allows 5% more units wasted."""
-    recovery: float = Field(ge=0)
-    """Absolute: 0.02 allows recovery to drop by two points of the value at risk."""
+    net_yield: float = Field(ge=0)
+    """Absolute: 0.01 allows net yield to drop by one point of the stock's retail value."""
     convergence_days: int = Field(ge=0)
     """Extra days to settle after a cold start or a demand shift."""
 
 
 class Expected(BaseModel):
+    net_yield: float | None
     waste_units: int
+    """Recorded for review; not checked."""
     recovery: float | None
+    """Recorded for review; not checked."""
     convergence_days: list[int | None]
     """Days to settle after each event (cold start, then each demand shift); ``None`` if it
     wasn't measured or didn't settle."""
@@ -90,6 +94,9 @@ def run_scenario(scenario: Scenario, db: Session | None = None) -> Comparison:
 def measured(comparison: Comparison) -> dict[str, Expected]:
     return {
         result.policy: Expected(
+            net_yield=None
+            if result.metrics.net_yield is None
+            else round(result.metrics.net_yield, 4),
             waste_units=result.metrics.waste_units,
             recovery=None if result.recovery is None else round(result.recovery, 4),
             convergence_days=[c.days for c in result.convergence],
@@ -110,26 +117,15 @@ def check(
             regressions.append(f"{policy}: not run")
             continue
 
-        allowed = want.waste_units * tolerance.waste_units
-        if got.waste_units > want.waste_units + allowed:
-            regressions.append(
-                f"{policy}: wasted {got.waste_units} units, expected at most "
-                f"{want.waste_units} (+{tolerance.waste_units:.0%})"
-            )
-        elif got.waste_units < want.waste_units - allowed:
-            improvements.append(
-                f"{policy}: wasted {got.waste_units} units, down from {want.waste_units}"
-            )
-
-        if want.recovery is not None:
-            if got.recovery is None or got.recovery < want.recovery - tolerance.recovery:
+        if want.net_yield is not None:
+            if got.net_yield is None or got.net_yield < want.net_yield - tolerance.net_yield:
                 regressions.append(
-                    f"{policy}: recovery {_share(got.recovery)}, expected at least "
-                    f"{_share(want.recovery)} (-{tolerance.recovery:.1%})"
+                    f"{policy}: net yield {_share(got.net_yield)}, expected at least "
+                    f"{_share(want.net_yield)} (-{tolerance.net_yield:.1%})"
                 )
-            elif got.recovery > want.recovery + tolerance.recovery:
+            elif got.net_yield > want.net_yield + tolerance.net_yield:
                 improvements.append(
-                    f"{policy}: recovery {_share(got.recovery)}, up from {_share(want.recovery)}"
+                    f"{policy}: net yield {_share(got.net_yield)}, up from {_share(want.net_yield)}"
                 )
 
         if len(got.convergence_days) != len(want.convergence_days):
@@ -167,19 +163,24 @@ def _days(values: list[int | None]) -> str:
 
 
 def format_check(expected: dict[str, Expected], actual: dict[str, Expected]) -> str:
-    header = ["policy", "waste", "expected", "recovery", "expected", "days to settle", "expected"]
+    header = [
+        "policy", "net yield", "expected", "days to settle", "expected",
+        "waste", "expected", "recovery", "expected",
+    ]  # fmt: skip
     rows = []
     for policy, got in actual.items():
         want = expected.get(policy)
         rows.append(
             [
                 policy,
+                _share(got.net_yield),
+                _share(want.net_yield) if want else "-",
+                _days(got.convergence_days),
+                _days(want.convergence_days) if want else "-",
                 str(got.waste_units),
                 str(want.waste_units) if want else "-",
                 _share(got.recovery),
                 _share(want.recovery) if want else "-",
-                _days(got.convergence_days),
-                _days(want.convergence_days) if want else "-",
             ]
         )
     return "\n".join(table(header, rows))

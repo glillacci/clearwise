@@ -113,7 +113,8 @@ class ShopConfig(BaseModel):
     compliance: float = Field(default=1.0, ge=0, le=1)
     """Chance that a colleague applies a recommendation rather than skipping it."""
     cost_ratio: float = Field(default=0.35, gt=0, lt=1)
-    """Unit cost as a share of base price, used to cost waste."""
+    """Unit cost as a share of base price: the cost of each unit wasted, both in the metrics and
+    in the catalog ClearWise prices from (ADR-0019)."""
 
     @model_validator(mode="after")
     def check_times(self) -> Self:
@@ -152,6 +153,7 @@ class ShopConfig(BaseModel):
             default_rounds=self.rounds,
             default_discount_ladder=self.discount_ladder,
             default_salvage_value_per_unit=self.salvage_value_per_unit,
+            default_unit_cost_share=self.cost_ratio,
         )
 
 

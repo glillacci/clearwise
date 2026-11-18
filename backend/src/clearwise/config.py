@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     default_rounds: list[str] = ["10:00", "14:00", "18:00", "20:00"]
     default_discount_ladder: list[float] = [0.0, 0.1, 0.25, 0.5, 0.75]
     default_salvage_value_per_unit: float = -0.05
+    """Value of each unit wasted on top of its unit cost; negative for a disposal cost."""
+
+    # Waste is costed at the product's unit cost (ADR-0019).
+    default_unit_cost_share: float = 0.35
+    """Unit cost as a share of base price, for products whose unit cost isn't known."""
 
 
 @lru_cache

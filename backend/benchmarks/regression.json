@@ -77,12 +77,12 @@
     ]
   },
   "tolerance": {
-    "waste_units": 0.05,
-    "recovery": 0.02,
+    "net_yield": 0.01,
     "convergence_days": 7
   },
   "expected": {
     "none": {
+      "net_yield": 0.4782,
       "waste_units": 29991,
       "recovery": 0.0,
       "convergence_days": [
@@ -91,6 +91,7 @@
       ]
     },
     "ladder": {
+      "net_yield": 0.6504,
       "waste_units": 11922,
       "recovery": 0.2323,
       "convergence_days": [
@@ -99,6 +100,7 @@
       ]
     },
     "pacing": {
+      "net_yield": 0.6449,
       "waste_units": 10833,
       "recovery": 0.1983,
       "convergence_days": [
@@ -107,10 +109,11 @@
       ]
     },
     "model": {
-      "waste_units": 13191,
-      "recovery": 0.2309,
+      "net_yield": 0.6601,
+      "waste_units": 8666,
+      "recovery": 0.2191,
       "convergence_days": [
-        2,
+        0,
         0
       ]
     }
