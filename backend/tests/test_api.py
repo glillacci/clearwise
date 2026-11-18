@@ -3,13 +3,14 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from clearwise.cache.curves import InMemoryCurveStore
 from clearwise.config import get_settings
-from clearwise.db.models import Product
-from clearwise.domain.demand import DemandCurve, ProductFeatures
-from clearwise.models.reference import ReferenceDemandModel
+from clearwise.db.models import Product, Recommendation, StockEvent
+from clearwise.schemas.stock import StockEventV1
+from clearwise.services import demand, stock
+from clearwise.services.recommend import default_config
 from tests.helpers import as_admin, as_central, as_store
 
 
@@ -25,25 +26,6 @@ def add_product(db: Session) -> Product:
     db.add(product)
     db.commit()
     return product
-
-
-def add_curve(curves: InMemoryCurveStore, product: Product, store_id: str = "store-001") -> None:
-    settings = get_settings()
-    model = ReferenceDemandModel()
-    features = ProductFeatures(product.id, float(product.base_price), attributes=product.attributes)
-    rounds, ladder = settings.default_rounds, settings.default_discount_ladder
-    curves.put(
-        DemandCurve(
-            store_id=store_id,
-            product_id=product.id,
-            day=date.today(),
-            rounds=tuple(rounds),
-            discounts=tuple(ladder),
-            expected_demand=model.predict(features, store_id, date.today(), rounds, ladder),
-            model_name=model.name,
-            model_version=model.version,
-        )
-    )
 
 
 def recommend_body(**overrides) -> dict:
@@ -63,23 +45,84 @@ def test_live_health(client: TestClient) -> None:
     assert client.get("/health/live").json() == {"status": "ok"}
 
 
-def test_uses_fallback_without_a_curve(client: TestClient, db: Session) -> None:
+def test_a_new_product_is_priced_from_its_prior(client: TestClient, db: Session) -> None:
     add_product(db)
     response = client.post("/api/v1/recommendations", json=recommend_body(), headers=as_store())
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["source"] == "fallback"
+    assert body["source"] == "prior"
+    assert body["model_version"] is None
     assert len(body["plan"]) == 3  # rounds 2-4 of the default 4
-
-
-def test_uses_the_model_curve_when_cached(
-    client: TestClient, db: Session, curves: InMemoryCurveStore
-) -> None:
-    add_curve(curves, add_product(db))
-    response = client.post("/api/v1/recommendations", json=recommend_body(), headers=as_store())
-    body = response.json()
-    assert body["source"] == "model"
     assert body["expected_value"] >= body["baseline_value"] - 1e-9
+    # The sampled parameters are on the record: a rate per interval of the day.
+    assert len(body["demand"]["rates"]) == 5
+    assert body["demand"]["factor"] == 1.0
+
+
+def test_the_stock_entered_is_recorded_as_a_count(client: TestClient, db: Session) -> None:
+    add_product(db)
+    for units, discount in [(10, 0.0), (10, 0.25)]:
+        body = recommend_body(stock=units, current_discount=discount)
+        client.post("/api/v1/recommendations", json=body, headers=as_store())
+    counts = db.scalars(select(StockEvent).order_by(StockEvent.occurred_at)).all()
+    assert [(c.event_type, c.quantity) for c in counts] == [("count", 10), ("count", 0)]
+    assert [c.reduced_price for c in counts] == [None, Decimal("3.38")]
+
+
+def test_a_learned_product_is_priced_from_its_model(client: TestClient, db: Session) -> None:
+    add_product(db)
+    settings = get_settings()
+    config = default_config(settings)
+    day = date(2026, 11, 13)
+    events = [
+        ("add", "stock_add", 20, None, "07:00"),
+        ("c1", "count", -4, None, "10:00"),
+        ("c2", "count", -6, None, "14:05"),
+    ]
+    stock.ingest_stock_events(
+        db,
+        [
+            StockEventV1.model_validate(
+                {
+                    "id": event_id,
+                    "store_id": "store-001",
+                    "product_id": "1001",
+                    "expiry_date": day,
+                    "event_type": event_type,
+                    "quantity": quantity,
+                    "full_price": "4.50",
+                    "reduced_price": reduced,
+                    "occurred_at": f"{day}T{clock}:00Z",
+                }
+            )
+            for event_id, event_type, quantity, reduced, clock in events
+        ],
+    )
+    assert demand.update_demand(db, settings, config, "store-001", day) == 1
+    assert demand.update_demand(db, settings, config, "store-001", day) == 0  # only once
+
+    body = client.post("/api/v1/recommendations", json=recommend_body(), headers=as_store()).json()
+    assert (body["source"], body["model_version"]) == ("model", 1)
+    # Other rounds mean other intervals, which nothing has been learned about.
+    other = default_config(settings).model_dump() | {"rounds": ["12:00", "19:00"]}
+    body = client.post(
+        "/api/v1/recommendations", json=recommend_body(config=other), headers=as_store()
+    ).json()
+    assert body["source"] == "prior"
+
+
+def test_a_recommendation_is_reproducible_from_its_request(client: TestClient, db: Session) -> None:
+    """The demand parameters are drawn with the request id as the seed."""
+    add_product(db)
+    body = recommend_body()
+    first = client.post("/api/v1/recommendations", json=body, headers=as_store()).json()
+    db.execute(delete(Recommendation))
+    db.commit()
+    again = client.post("/api/v1/recommendations", json=body, headers=as_store()).json()
+    assert again["recommendation_id"] != first["recommendation_id"]
+    assert again["demand"] == first["demand"]
+    other = client.post("/api/v1/recommendations", json=recommend_body(), headers=as_store()).json()
+    assert other["demand"] != first["demand"]
 
 
 def test_retries_are_idempotent(client: TestClient, db: Session) -> None:

@@ -3,10 +3,11 @@
     python -m clearwise.sim --days 28 --seed 1 --json sim.json
     python -m clearwise.sim --days 56 --compare --seeds 20   # the baselines against ClearWise
 
-A ClearWise run (``model`` or ``fallback``) writes its catalog, recommendations and actions into
-a scratch schema in the configured database (``CLEARWISE_DATABASE_URL``, or ``--database-url``)
-and drops it afterwards, so it never mixes with real records. Pass ``--keep-schema`` to inspect
-the records after the run. Baseline runs (``none``, ``ladder``, ``pacing``) need no database.
+A ClearWise run (``model`` or ``prior``) writes its catalog, stock events, recommendations and
+actions into a scratch schema in the configured database (``CLEARWISE_DATABASE_URL``, or
+``--database-url``) and drops it afterwards, so it never mixes with real records. Pass
+``--keep-schema`` to inspect the records after the run. Baseline runs (``none``, ``ladder``,
+``pacing``) need no database.
 """
 
 from __future__ import annotations
@@ -82,10 +83,9 @@ def main(argv: list[str] | None = None) -> None:
         "--policy",
         choices=POLICIES,
         default="model",
-        help="ClearWise as model (overnight curves from the configured demand model) or fallback "
-        "(no curves, so every request uses the fallback ladder); or a baseline: none (no "
-        "reductions), ladder (a fixed discount per round) or pacing (deeper when sales are "
-        "behind the clock)",
+        help="ClearWise as model (learning demand from each day) or prior (never learning "
+        "beyond its starting assumptions); or a baseline: none (no reductions), ladder (a fixed "
+        "discount per round) or pacing (deeper when sales are behind the clock)",
     )
     parser.add_argument(
         "--compare",

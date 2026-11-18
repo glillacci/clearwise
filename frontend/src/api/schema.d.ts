@@ -317,10 +317,32 @@ export interface paths {
         put?: never;
         /**
          * Import Stock Events
-         * @description Upload a CSV of stock events (stock additions, sales, waste, damage and adjustments).
+         * @description Upload a CSV of stock events (stock additions, sales, waste, damage, adjustments and counts).
          *     Rows whose id was already imported are skipped. TODO(auth): store-scoped imports.
          */
         post: operations["import_stock_events_api_v1_stock_events_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count Stock
+         * @description Record a colleague's count of one batch: the closing count of leftovers, or a product
+         *     found sold out. Demand is learned from counts, so a count is recorded even when it matches
+         *     the recorded stock. Idempotent on ``count_id``.
+         */
+        post: operations["count_stock_api_v1_stock_counts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -408,6 +430,72 @@ export interface components {
             /** File */
             file: string;
         };
+        /** CountOut */
+        CountOut: {
+            /** Event Id */
+            event_id: string;
+            /** Stock */
+            stock: number;
+            /**
+             * Difference
+             * @description Counted minus recorded stock: the count event's quantity
+             */
+            difference: number;
+        };
+        /**
+         * CountRequest
+         * @description A colleague's count of one batch, e.g. the closing count of leftovers.
+         */
+        CountRequest: {
+            /**
+             * Count Id
+             * Format: uuid
+             * @description Client-generated; retries reuse the same ID
+             */
+            count_id: string;
+            /** Store Id */
+            store_id: string;
+            /** Product Id */
+            product_id: string;
+            /**
+             * Expiry Date
+             * Format: date
+             */
+            expiry_date: string;
+            /**
+             * Stock
+             * @description Units of this batch counted
+             */
+            stock: number;
+            /**
+             * Current Discount
+             * @description Discount in force since the last count
+             * @default 0
+             */
+            current_discount: number;
+        };
+        /**
+         * DemandOut
+         * @description The demand parameters the plan was computed with: one draw from what has been learned
+         *     about the product (ADR-0009). Stored with the record, so the plan can be reproduced.
+         */
+        DemandOut: {
+            /**
+             * Rates
+             * @description Units demanded at full price in each interval of a normal day: opening to the first round, each round to the next, the last round to closing
+             */
+            rates: number[];
+            /**
+             * Theta
+             * @description Price response: a discount d multiplies demand by e^(theta d)
+             */
+            theta: number;
+            /**
+             * Factor
+             * @description The day's shop-wide multiplier (day of week)
+             */
+            factor: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -485,6 +573,16 @@ export interface components {
          */
         ProblemConfig: {
             /**
+             * Opens
+             * @description Opening time, e.g. '08:00'
+             */
+            opens: string;
+            /**
+             * Closes
+             * @description Closing time: the deadline for the day
+             */
+            closes: string;
+            /**
              * Rounds
              * @description Reduction rounds, e.g. ['10:00', '18:00']
              */
@@ -499,11 +597,6 @@ export interface components {
              * @description Value of each unit left at the end of the day; negative for a waste cost
              */
             salvage_value_per_unit: number;
-            /**
-             * Fallback Schedule
-             * @description Target discount per round when no demand curve is available
-             */
-            fallback_schedule: number[];
         };
         /** ProductCreate */
         ProductCreate: {
@@ -627,7 +720,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "model" | "fallback";
+            source: "model" | "prior";
             /** Recommended Discount */
             recommended_discount: number;
             /** Recommended Price */
@@ -640,8 +733,9 @@ export interface components {
             baseline_value?: number | null;
             /** Expected Leftover */
             expected_leftover?: number | null;
-            /** Curve Version */
-            curve_version?: string | null;
+            demand: components["schemas"]["DemandOut"];
+            /** Model Version */
+            model_version?: number | null;
         };
         /** RecommendationDetail */
         RecommendationDetail: {
@@ -672,7 +766,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "model" | "fallback";
+            source: "model" | "prior";
             /** Round Index */
             round_index: number;
             /** Recommended Discount */
@@ -681,8 +775,8 @@ export interface components {
             recommended_price: string;
             /** Latest Action */
             latest_action: ("applied" | "overridden" | "skipped") | null;
-            /** Curve Version */
-            curve_version: string | null;
+            /** Model Version */
+            model_version: number | null;
             /** Latency Ms */
             latency_ms: number;
             /** Config */
@@ -729,7 +823,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "model" | "fallback";
+            source: "model" | "prior";
             /** Round Index */
             round_index: number;
             /** Recommended Discount */
@@ -756,7 +850,7 @@ export interface components {
              * Event Type
              * @enum {string}
              */
-            event_type: "stock_add" | "sale" | "waste" | "damage" | "adjustment";
+            event_type: "stock_add" | "sale" | "waste" | "damage" | "adjustment" | "count";
             /** Quantity */
             quantity: number;
             /** Full Price */
@@ -787,7 +881,7 @@ export interface components {
             /** Expiry Date */
             expiry_date?: string | null;
             /** Event Type */
-            event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment") | null;
+            event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment" | "count") | null;
             /** Quantity */
             quantity?: number | null;
             /** Full Price */
@@ -1041,7 +1135,7 @@ export interface operations {
             query?: {
                 store_id?: string | null;
                 product_id?: string | null;
-                event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment") | null;
+                event_type?: ("stock_add" | "sale" | "waste" | "damage" | "adjustment" | "count") | null;
                 page?: number;
                 page_size?: number;
             };
@@ -1406,7 +1500,7 @@ export interface operations {
             query?: {
                 store_id?: string | null;
                 product_id?: string | null;
-                source?: ("model" | "fallback") | null;
+                source?: ("model" | "prior") | null;
                 since?: string | null;
                 until?: string | null;
                 page?: number;
@@ -1538,6 +1632,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockIngestResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_stock_api_v1_stock_counts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+                "x-dev-role"?: ("store" | "central" | "admin") | null;
+                "x-dev-store"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOut"];
                 };
             };
             /** @description Validation Error */

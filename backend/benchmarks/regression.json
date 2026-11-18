@@ -20,12 +20,6 @@
         0.75
       ],
       "salvage_value_per_unit": -0.05,
-      "fallback_schedule": [
-        0.1,
-        0.25,
-        0.5,
-        0.75
-      ],
       "overbake": [
         1.0,
         1.4
@@ -113,10 +107,10 @@
       ]
     },
     "model": {
-      "waste_units": 27395,
-      "recovery": 0.051,
+      "waste_units": 13191,
+      "recovery": 0.2309,
       "convergence_days": [
-        0,
+        2,
         0
       ]
     }

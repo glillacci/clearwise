@@ -24,7 +24,7 @@ class RecommendationRow(BaseModel):
 
 
 class RecommendationDetail(RecommendationRow):
-    curve_version: str | None
+    model_version: int | None
     latency_ms: float
     config: dict[str, Any]
     request: dict[str, Any]

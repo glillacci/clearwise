@@ -53,8 +53,8 @@ export default function RecommendationCard({
         )}
       </div>
 
-      {rec.source === "fallback" && (
-        <p className="note">Using the standard reduction rules: there’s no sales forecast for this product yet.</p>
+      {rec.source === "prior" && (
+        <p className="note">Based on a starting estimate: ClearWise hasn’t yet learned how this product sells here.</p>
       )}
 
       {later.length > 0 && (

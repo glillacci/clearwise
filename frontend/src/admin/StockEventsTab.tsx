@@ -13,6 +13,7 @@ const TYPE_TEXT: Record<EventType, string> = {
   waste: "Waste at expiry",
   damage: "Damage",
   adjustment: "Adjustment",
+  count: "Count",
 };
 const TYPES = Object.keys(TYPE_TEXT) as EventType[];
 

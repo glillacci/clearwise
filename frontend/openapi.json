@@ -522,7 +522,8 @@
                     "sale",
                     "waste",
                     "damage",
-                    "adjustment"
+                    "adjustment",
+                    "count"
                   ],
                   "type": "string"
                 },
@@ -1604,7 +1605,7 @@
                 {
                   "enum": [
                     "model",
-                    "fallback"
+                    "prior"
                   ],
                   "type": "string"
                 },
@@ -1988,7 +1989,7 @@
           "stock"
         ],
         "summary": "Import Stock Events",
-        "description": "Upload a CSV of stock events (stock additions, sales, waste, damage and adjustments).\nRows whose id was already imported are skipped. TODO(auth): store-scoped imports.",
+        "description": "Upload a CSV of stock events (stock additions, sales, waste, damage, adjustments and counts).\nRows whose id was already imported are skipped. TODO(auth): store-scoped imports.",
         "operationId": "import_stock_events_api_v1_stock_events_import_post",
         "parameters": [
           {
@@ -2062,6 +2063,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StockIngestResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stock/counts": {
+      "post": {
+        "tags": [
+          "stock"
+        ],
+        "summary": "Count Stock",
+        "description": "Record a colleague's count of one batch: the closing count of leftovers, or a product\nfound sold out. Demand is learned from counts, so a count is recorded even when it matches\nthe recorded stock. Idempotent on ``count_id``.",
+        "operationId": "count_stock_api_v1_stock_counts_post",
+        "parameters": [
+          {
+            "name": "x-dev-user",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-User"
+            }
+          },
+          {
+            "name": "x-dev-role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "store",
+                    "central",
+                    "admin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Role"
+            }
+          },
+          {
+            "name": "x-dev-store",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dev-Store"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountOut"
                 }
               }
             }
@@ -2273,6 +2371,108 @@
         ],
         "title": "Body_import_stock_events_api_v1_stock_events_import_post"
       },
+      "CountOut": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "stock": {
+            "type": "integer",
+            "title": "Stock"
+          },
+          "difference": {
+            "type": "integer",
+            "title": "Difference",
+            "description": "Counted minus recorded stock: the count event's quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "stock",
+          "difference"
+        ],
+        "title": "CountOut"
+      },
+      "CountRequest": {
+        "properties": {
+          "count_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Count Id",
+            "description": "Client-generated; retries reuse the same ID"
+          },
+          "store_id": {
+            "type": "string",
+            "title": "Store Id"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry Date"
+          },
+          "stock": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Stock",
+            "description": "Units of this batch counted"
+          },
+          "current_discount": {
+            "type": "number",
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Current Discount",
+            "description": "Discount in force since the last count",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "count_id",
+          "store_id",
+          "product_id",
+          "expiry_date",
+          "stock"
+        ],
+        "title": "CountRequest",
+        "description": "A colleague's count of one batch, e.g. the closing count of leftovers."
+      },
+      "DemandOut": {
+        "properties": {
+          "rates": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Rates",
+            "description": "Units demanded at full price in each interval of a normal day: opening to the first round, each round to the next, the last round to closing"
+          },
+          "theta": {
+            "type": "number",
+            "title": "Theta",
+            "description": "Price response: a discount d multiplies demand by e^(theta d)"
+          },
+          "factor": {
+            "type": "number",
+            "title": "Factor",
+            "description": "The day's shop-wide multiplier (day of week)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rates",
+          "theta",
+          "factor"
+        ],
+        "title": "DemandOut",
+        "description": "The demand parameters the plan was computed with: one draw from what has been learned\nabout the product (ADR-0009). Stored with the record, so the plan can be reproduced."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2483,6 +2683,18 @@
       },
       "ProblemConfig": {
         "properties": {
+          "opens": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Opens",
+            "description": "Opening time, e.g. '08:00'"
+          },
+          "closes": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Closes",
+            "description": "Closing time: the deadline for the day"
+          },
           "rounds": {
             "items": {
               "type": "string"
@@ -2505,22 +2717,15 @@
             "type": "number",
             "title": "Salvage Value Per Unit",
             "description": "Value of each unit left at the end of the day; negative for a waste cost"
-          },
-          "fallback_schedule": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Fallback Schedule",
-            "description": "Target discount per round when no demand curve is available"
           }
         },
         "type": "object",
         "required": [
+          "opens",
+          "closes",
           "rounds",
           "discount_ladder",
-          "salvage_value_per_unit",
-          "fallback_schedule"
+          "salvage_value_per_unit"
         ],
         "title": "ProblemConfig",
         "description": "How reductions work for a store. Defaults come from settings; requests may override."
@@ -2827,7 +3032,7 @@
             "type": "string",
             "enum": [
               "model",
-              "fallback"
+              "prior"
             ],
             "title": "Source"
           },
@@ -2879,16 +3084,19 @@
             ],
             "title": "Expected Leftover"
           },
-          "curve_version": {
+          "demand": {
+            "$ref": "#/components/schemas/DemandOut"
+          },
+          "model_version": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Curve Version"
+            "title": "Model Version"
           }
         },
         "type": "object",
@@ -2902,7 +3110,8 @@
           "source",
           "recommended_discount",
           "recommended_price",
-          "plan"
+          "plan",
+          "demand"
         ],
         "title": "RecommendResponse"
       },
@@ -2947,7 +3156,7 @@
             "type": "string",
             "enum": [
               "model",
-              "fallback"
+              "prior"
             ],
             "title": "Source"
           },
@@ -2979,16 +3188,16 @@
             ],
             "title": "Latest Action"
           },
-          "curve_version": {
+          "model_version": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Curve Version"
+            "title": "Model Version"
           },
           "latency_ms": {
             "type": "number",
@@ -3031,7 +3240,7 @@
           "recommended_discount",
           "recommended_price",
           "latest_action",
-          "curve_version",
+          "model_version",
           "latency_ms",
           "config",
           "request",
@@ -3081,7 +3290,7 @@
             "type": "string",
             "enum": [
               "model",
-              "fallback"
+              "prior"
             ],
             "title": "Source"
           },
@@ -3157,7 +3366,8 @@
               "sale",
               "waste",
               "damage",
-              "adjustment"
+              "adjustment",
+              "count"
             ],
             "title": "Event Type"
           },
@@ -3251,7 +3461,8 @@
                   "sale",
                   "waste",
                   "damage",
-                  "adjustment"
+                  "adjustment",
+                  "count"
                 ]
               },
               {

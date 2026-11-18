@@ -20,8 +20,8 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     timezone="UTC",
     beat_schedule={
-        "precompute-curves-nightly": {
-            "task": "clearwise.workers.tasks.precompute_curves",
+        "update-demand-models-nightly": {
+            "task": "clearwise.workers.tasks.update_demand_models",
             "schedule": crontab(hour=2, minute=0),
         },
         "refresh-rollups": {

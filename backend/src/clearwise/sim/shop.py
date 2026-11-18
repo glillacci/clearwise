@@ -14,15 +14,9 @@ import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
 from clearwise.config import Settings
-from clearwise.schemas.recommendation import ProblemConfig
+from clearwise.schemas.recommendation import ProblemConfig, minutes
 
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
-
-def minutes(clock: str) -> int:
-    """``"10:30"`` -> 630."""
-    hours, mins = clock.split(":")
-    return int(hours) * 60 + int(mins)
 
 
 class Category(BaseModel):
@@ -79,7 +73,6 @@ class ShopConfig(BaseModel):
     rounds: list[str] = ["10:00", "14:00", "18:00", "20:00"]
     discount_ladder: list[float] = [0.0, 0.1, 0.25, 0.5, 0.75]
     salvage_value_per_unit: float = -0.05
-    fallback_schedule: list[float] = [0.1, 0.25, 0.5, 0.75]
 
     # Production. The shop bakes from its catalog belief, so drift shows up as waste or sell-outs.
     overbake: tuple[float, float] = (1.0, 1.4)
@@ -124,7 +117,7 @@ class ShopConfig(BaseModel):
 
     @model_validator(mode="after")
     def check_times(self) -> Self:
-        self.problem_config()  # validates rounds, ladder and fallback schedule
+        self.problem_config()  # validates opening hours, rounds and ladder
         opens, closes = minutes(self.opens), minutes(self.closes)
         round_times = [minutes(r) for r in self.rounds]
         if round_times != sorted(set(round_times)):
@@ -143,20 +136,22 @@ class ShopConfig(BaseModel):
 
     def problem_config(self) -> ProblemConfig:
         return ProblemConfig(
+            opens=self.opens,
+            closes=self.closes,
             rounds=self.rounds,
             discount_ladder=self.discount_ladder,
             salvage_value_per_unit=self.salvage_value_per_unit,
-            fallback_schedule=self.fallback_schedule,
         )
 
-    def settings(self) -> Settings:
-        """Application settings for this shop, so curves and requests use its configuration."""
+    def settings(self, store_id: str | None = None) -> Settings:
+        """Application settings for this shop, so learning and requests use its configuration."""
         return Settings(
-            store_ids=[self.store_id],
+            store_ids=[store_id or self.store_id],
+            default_opens=self.opens,
+            default_closes=self.closes,
             default_rounds=self.rounds,
             default_discount_ladder=self.discount_ladder,
             default_salvage_value_per_unit=self.salvage_value_per_unit,
-            default_fallback_schedule=self.fallback_schedule,
         )
 
 

@@ -45,7 +45,7 @@ export default function RecordDetail({ id, onClose }: { id: string; onClose: () 
           {request.stock}, dated {request.expiry_date}
         </dd>
         <dt>Based on</dt>
-        <dd>{d.source === "model" ? `Sales forecast, model ${d.curve_version?.split("/")[0] ?? "unknown"}` : "Standard rules"}</dd>
+        <dd>{d.source === "model" ? `What the shop has sold (model version ${d.model_version ?? "unknown"})` : "A starting estimate"}</dd>
         <dt>Response time</dt>
         <dd>{Math.round(d.latency_ms)} ms</dd>
       </dl>

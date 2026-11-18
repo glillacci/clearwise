@@ -3,7 +3,7 @@
 TODO(scale): serve the summary from rollup tables refreshed by a worker job, not live
 aggregates over the raw records. The function signatures can stay the same.
 TODO(review): exception queues (overrides, unusually deep reductions, suspicious stock
-quantities, fallback-heavy stores).
+quantities, stores still running on priors).
 """
 
 import uuid
@@ -102,7 +102,7 @@ def get_recommendation(
         raise ForbiddenError("Not allowed to view this store")
     return RecommendationDetail(
         **_row(rec).model_dump(),
-        curve_version=rec.curve_version,
+        model_version=rec.model_version,
         latency_ms=rec.latency_ms,
         config=rec.config,
         request=rec.request,

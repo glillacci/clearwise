@@ -17,7 +17,7 @@ const ACTION_TEXT: Record<string, string> = {
 /** Read-only review for the central team. TODO(review): exception queues and charts. */
 export default function ReviewDashboard() {
   const [storeId, setStoreId] = useState("");
-  const [source, setSource] = useState<"" | "model" | "fallback">("");
+  const [source, setSource] = useState<"" | "model" | "prior">("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -72,8 +72,8 @@ export default function ReviewDashboard() {
               </div>
             ))}
             <div>
-              <dt>Standard rules used</dt>
-              <dd>{summary.data.by_source.fallback ?? 0}</dd>
+              <dt>From a starting estimate</dt>
+              <dd>{summary.data.by_source.prior ?? 0}</dd>
             </div>
           </dl>
         ) : summary.isError ? (
@@ -105,8 +105,8 @@ export default function ReviewDashboard() {
             }}
           >
             <option value="">Anything</option>
-            <option value="model">Sales forecast</option>
-            <option value="fallback">Standard rules</option>
+            <option value="model">What the shop has sold</option>
+            <option value="prior">A starting estimate</option>
           </select>
         </label>
       </div>

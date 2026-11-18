@@ -12,7 +12,8 @@ from clearwise.schemas.recommendation import ActionType, Source
 from clearwise.sim.shop import WEEKDAYS, ShopConfig, SimProduct
 
 RoundSource = Source | Literal["baseline"]
-"""Where a reduction came from: ClearWise (``model`` or ``fallback``) or a simulator baseline."""
+"""Where a reduction came from: ClearWise (``model``, or ``prior`` before anything was learned
+about the product) or a simulator baseline."""
 
 
 class RoundRecord(BaseModel):
@@ -65,8 +66,8 @@ class DayReport(BaseModel):
 class SimulationReport(BaseModel):
     seed: int
     policy: str
-    """ClearWise as ``model`` (overnight curves from the configured demand model) or ``fallback``
-    (no curves), or a baseline: ``none`` (no reductions), ``ladder`` or ``pacing``."""
+    """ClearWise as ``model`` (learning from each day) or ``prior`` (never learning beyond its
+    priors), or a baseline: ``none`` (no reductions), ``ladder`` or ``pacing``."""
     policy_parameters: dict[str, Any] = {}
     """A baseline's settings (``sim.baselines``)."""
     shop: ShopConfig
