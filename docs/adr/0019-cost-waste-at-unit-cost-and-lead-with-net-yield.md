@@ -1,6 +1,6 @@
 # 0019. Cost waste at the product's unit cost, and lead with net yield
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-18
 
 ## Context and problem statement
