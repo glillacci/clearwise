@@ -31,7 +31,7 @@ export default function ProductsTab() {
     <>
       <Upload
         label="Upload a product CSV"
-        hint="Columns: id, name, base_price, and optionally barcode and category. Other columns are kept as attributes. Products already stored are overwritten."
+        hint="Columns: id, name, base_price, and optionally unit_cost, barcode and category. Other columns are kept as attributes. Products already stored are overwritten."
         onDone={refresh}
         upload={async (file) => {
           const { data, error } = await api.POST("/api/v1/catalog/products/import", {
@@ -74,6 +74,7 @@ export default function ProductsTab() {
                 <th>Category</th>
                 <th>Barcode</th>
                 <th className="num">Full price</th>
+                <th className="num">Unit cost</th>
               </tr>
             </thead>
             <tbody>
@@ -90,6 +91,7 @@ export default function ProductsTab() {
                   <td>{p.category ?? "–"}</td>
                   <td>{p.barcode ?? "–"}</td>
                   <td className="num">{formatPrice(p.base_price)}</td>
+                  <td className="num">{p.unit_cost != null ? formatPrice(p.unit_cost) : "–"}</td>
                 </tr>
               ))}
             </tbody>
@@ -118,6 +120,7 @@ function ProductForm(props: { product: Product | null; onClose: () => void; onCh
   const [id, setId] = useState(product?.id ?? "");
   const [name, setName] = useState(product?.name ?? "");
   const [basePrice, setBasePrice] = useState(product?.base_price ?? "");
+  const [unitCost, setUnitCost] = useState(product?.unit_cost ?? "");
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [category, setCategory] = useState(product?.category ?? "");
   const [attributes, setAttributes] = useState(JSON.stringify(product?.attributes ?? {}, null, 2));
@@ -134,6 +137,7 @@ function ProductForm(props: { product: Product | null; onClose: () => void; onCh
       const body = {
         name,
         base_price: basePrice,
+        unit_cost: unitCost.trim() || null,
         barcode: barcode.trim() || null,
         category: category.trim() || null,
         attributes: parsed,
@@ -189,6 +193,13 @@ function ProductForm(props: { product: Product | null; onClose: () => void; onCh
         <TextField label="Product code" value={id} onChange={setId} required disabled={product != null} />
         <TextField label="Name" value={name} onChange={setName} required />
         <TextField label="Full price" value={basePrice} onChange={setBasePrice} type="number" step="0.01" required />
+        <TextField
+          label="Unit cost (what each unit wasted costs; blank for a share of the full price)"
+          value={unitCost}
+          onChange={setUnitCost}
+          type="number"
+          step="0.0001"
+        />
         <TextField label="Barcode" value={barcode} onChange={setBarcode} />
         <TextField label="Category" value={category} onChange={setCategory} />
         <label className="field">

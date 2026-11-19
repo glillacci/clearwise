@@ -142,8 +142,8 @@ def test_metrics_add_up() -> None:
         defaults = {
             "product_id": "p", "opening_stock": 10, "added": 0, "sold": 0, "sold_reduced": 0,
             "revenue": 0.0, "revenue_reduced": 0.0, "markdown": 0.0, "leftover": 0,
-            "waste_cost": 0.0, "lost_sales": 0, "sold_out_at": None, "demand_level": 1.0,
-            "true_expected_demand": [], "rounds": [],
+            "waste_cost": 0.0, "stocked_value": 20.0, "lost_sales": 0, "sold_out_at": None,
+            "demand_level": 1.0, "true_expected_demand": [], "rounds": [],
         }  # fmt: skip
         return ProductDay.model_validate(defaults | values)
 
@@ -160,7 +160,11 @@ def test_metrics_add_up() -> None:
     assert metrics.lost_sales == 3
     assert metrics.sell_through == pytest.approx(0.9)
     assert metrics.average_discount == pytest.approx(0.5)
+    # Net yield: 32 taken, less 1.40 of waste, out of 40 of stock at full price.
+    assert (metrics.stocked_value, metrics.net_value) == (40.0, 30.6)
+    assert metrics.net_yield == pytest.approx(30.6 / 40)
     assert measure([]).sell_through is None
+    assert measure([]).net_yield is None
     assert measure([day(sold=10, revenue=20.0)]).average_discount is None
 
 
@@ -178,6 +182,7 @@ def test_comparison_measures_each_policy_against_no_reductions() -> None:
     none, ladder, pacing = comparison.policies
     assert (none.revenue_recovered, none.waste_avoided, none.recovery) == (0.0, 0, 0.0)
     assert comparison.value_at_risk > 0
+    assert comparison.stocked_value == pytest.approx(none.metrics.stocked_value, abs=0.01)
 
     for result in (ladder, pacing):
         assert result.waste_avoided > 0
@@ -192,10 +197,17 @@ def test_comparison_measures_each_policy_against_no_reductions() -> None:
         assert result.revenue_recovered < result.metrics.revenue_reduced
         assert result.recovery_standard_error is not None
         assert 0 < result.metrics.average_discount <= 0.75
+        # Every policy faces the same stock, and reducing beats throwing it away.
+        assert result.metrics.stocked_value == none.metrics.stocked_value
+        assert result.metrics.net_yield == pytest.approx(
+            (result.metrics.revenue - result.metrics.waste_cost) / comparison.stocked_value
+        )
+        assert result.metrics.net_yield > none.metrics.net_yield
+        assert result.net_yield_standard_error is not None
     assert ladder.parameters == {"schedule": [0.1, 0.25, 0.5, 0.75]}
 
     text = format_comparison(comparison)
-    assert "2 seeds from 1" in text and "vs none" in text
+    assert "2 seeds from 1" in text and "vs none" in text and "net yield" in text
     assert [line.split()[0] for line in text.splitlines()[2:6]] == [
         "policy", "none", "ladder", "pacing",
     ]  # fmt: skip
@@ -216,20 +228,20 @@ def test_comparison_needs_matching_runs() -> None:
         compare([none, ladder, ladder])
 
 
-def test_convergence_is_the_first_day_recovery_stays_near_where_it_ends_up() -> None:
-    at_risk = np.full(42, 100.0)
+def test_convergence_is_the_first_day_net_yield_stays_near_where_it_ends_up() -> None:
+    stocked_value = np.full(42, 100.0)
 
-    def days_to_settle(gain: np.ndarray, start: int = 0, end: int = 42) -> int | None:
-        return _convergence("cold start", start, end, gain, at_risk, 7, 0.05).days
+    def days_to_settle(net: np.ndarray, start: int = 0, end: int = 42) -> int | None:
+        return _convergence("cold start", start, end, net, stocked_value, 7, 0.05).days
 
     assert days_to_settle(np.full(42, 30.0)) == 0  # a policy that doesn't learn
-    # Recovery climbs from 10% to 30% over the first 10 days: the week starting on day 4 is the
-    # first to average within 5% of 30% (25.2%; the one from day 3 averages 23.3%).
+    # The net yield gain climbs from 10% to 30% over the first 10 days: the week starting on day 4
+    # is the first to average within 5% of 30% (25.2%; the one from day 3 averages 23.3%).
     learning = np.concatenate([np.linspace(10.0, 30.0, 10), np.full(32, 30.0)])
     assert days_to_settle(learning) == 4
     assert days_to_settle(np.linspace(0.0, 60.0, 42)) is None  # still moving at the end
     assert days_to_settle(learning, end=13) is None  # under two weeks to judge from
-    # After a shift on day 21, recovery drops to 5% and climbs back over 5 days: the week from
+    # After a shift on day 21, the gain drops to 5% and climbs back over 5 days: the week from
     # two days after the shift is the first to average within 5% of 30% (27.3%).
     shifted = np.concatenate([np.full(21, 30.0), np.linspace(5.0, 30.0, 5), np.full(16, 30.0)])
     assert days_to_settle(shifted, end=21) == 0
@@ -253,7 +265,7 @@ def test_convergence_is_measured_per_event_and_only_over_enough_seeds() -> None:
         ("cold start", 0, 0),
         ("demand shift", 14, 0),
     ]
-    assert all(c.settled_recovery is not None for c in enough)
+    assert all(c.settled_gain is not None for c in enough)
 
 
 def test_command_line_compares_baselines_without_a_database(

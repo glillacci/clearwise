@@ -32,6 +32,9 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(255), index=True)
     category: Mapped[str | None] = mapped_column(String(128))
     base_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    """What the shop pays for a unit: the cost of each unit wasted (ADR-0019). If unknown, a
+    share of ``base_price`` (``default_unit_cost_share``)."""
     attributes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

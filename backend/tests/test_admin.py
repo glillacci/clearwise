@@ -77,11 +77,12 @@ def test_product_create_update_delete_is_audited(client: TestClient, db: Session
 
     updated = client.patch(
         f"{ADMIN}/products/2001",
-        json={"base_price": "1.75", "category": None},
+        json={"base_price": "1.75", "unit_cost": "0.9", "category": None},
         headers=as_admin("admin-2"),
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["base_price"] == "1.75"
+    assert Decimal(updated.json()["unit_cost"]) == Decimal("0.9")
     assert updated.json()["category"] is None
     assert updated.json()["name"] == "Milk 2L"
 
@@ -100,7 +101,7 @@ def test_product_create_update_delete_is_audited(client: TestClient, db: Session
 
 
 def test_invalid_product_update_is_rejected(client: TestClient, product: Product) -> None:
-    for body in ({"name": None}, {"base_price": "-1"}, {"name": ""}):
+    for body in ({"name": None}, {"base_price": "-1"}, {"name": ""}, {"unit_cost": "-0.5"}):
         response = client.patch(f"{ADMIN}/products/1001", json=body, headers=as_admin())
         assert response.status_code == 422, body
     assert client.patch(f"{ADMIN}/products/nope", json={}, headers=as_admin()).status_code == 404

@@ -12,6 +12,7 @@ class ProductOut(BaseModel):
     name: str
     category: str | None
     base_price: Decimal
+    unit_cost: Decimal | None
     attributes: dict[str, Any]
 
 

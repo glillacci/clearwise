@@ -8,9 +8,12 @@ Model
 State at the start of round ``t``: remaining stock ``i`` and current discount index ``p``.
 Action: a discount index ``a >= p`` (prices never go back up).
 Demand in round ``t`` at discount ``a`` is Poisson with mean ``expected_demand[t, a]``;
-sales are capped by stock. Unsold stock at the end of the horizon is worth
-``salvage_value_per_unit`` each (negative for a waste or disposal cost).
-Objective: maximise expected revenue plus end-of-day salvage. Purchase cost is sunk.
+sales are capped by stock. Each unit unsold at the end of the horizon is waste: it costs
+``unit_cost``, what the shop paid for it, and is worth ``salvage_value_per_unit`` on top
+(negative for a disposal cost).
+Objective: maximise expected revenue minus the cost of waste, plus salvage (ADR-0019). The
+purchase cost is not treated as sunk: a unit sold at a deep discount is worth its price plus
+the waste cost it avoids, so deep late reductions pay off when a product's margin is thin.
 
 TODO(optimiser): multiple batches with different expiry dates, and cannibalisation of
 full-price units of the same product.
@@ -36,7 +39,14 @@ class OptimisationProblem:
     expected_demand: np.ndarray
     """Mean demand per remaining round and discount, shape ``(n_rounds, len(discounts))``."""
     current_discount_index: int = 0
+    unit_cost: float = 0.0
+    """Cost of each unit left at the end of the horizon: the waste cost."""
     salvage_value_per_unit: float = 0.0
+    """Value of each unit left on top of its cost; negative for a disposal cost."""
+
+    @property
+    def leftover_value_per_unit(self) -> float:
+        return self.salvage_value_per_unit - self.unit_cost
 
     def validate(self) -> None:
         if self.stock < 0:
@@ -51,6 +61,8 @@ class OptimisationProblem:
             raise ValueError("at least one remaining round is required")
         if not 0 <= self.current_discount_index < len(self.discounts):
             raise ValueError("current_discount_index out of range")
+        if self.unit_cost < 0:
+            raise ValueError("unit_cost must be non-negative")
 
 
 @dataclass(frozen=True)
@@ -67,9 +79,9 @@ class PlanStep:
 class Plan:
     steps: list[PlanStep]
     expected_value: float | None = None
-    """Expected revenue plus salvage under the recommended policy."""
+    """Expected revenue minus waste cost, plus salvage, under the recommended policy."""
     baseline_value: float | None = None
-    """Expected revenue plus salvage if the current price is kept for the rest of the day."""
+    """The same if the current price is kept for the rest of the day."""
     expected_leftover: float | None = None
 
     @property
@@ -124,7 +136,7 @@ def optimise(problem: OptimisationProblem) -> Plan:
     n = problem.stock
 
     # v[i, p]: value with i units in stock and current discount index p.
-    v = np.tile((np.arange(n + 1) * problem.salvage_value_per_unit)[:, None], (1, n_disc))
+    v = np.tile((np.arange(n + 1) * problem.leftover_value_per_unit)[:, None], (1, n_disc))
     policies: list[np.ndarray] = [np.empty(0, dtype=int)] * n_rounds
     sales_matrices: list[list[np.ndarray]] = [[] for _ in range(n_rounds)]
 
@@ -190,7 +202,7 @@ def evaluate_constant_discount(problem: OptimisationProblem) -> float:
     stock = np.arange(n + 1)[:, None]
     sold = np.arange(n + 1)[None, :]
     remaining = np.clip(stock - sold, 0, None)
-    v = np.arange(n + 1) * problem.salvage_value_per_unit
+    v = np.arange(n + 1) * problem.leftover_value_per_unit
     for t in range(n_rounds - 1, -1, -1):
         m = _sales_matrix(float(problem.expected_demand[t, a]), n)
         v = (m * (sold * price + v[remaining])).sum(axis=1)

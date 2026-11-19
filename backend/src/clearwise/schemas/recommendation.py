@@ -33,7 +33,8 @@ class ProblemConfig(BaseModel):
         min_length=1, description="Allowed discounts as fractions, ascending, starting at 0"
     )
     salvage_value_per_unit: float = Field(
-        description="Value of each unit left at the end of the day; negative for a waste cost"
+        description="Value of each unit left at the end of the day on top of its unit cost, "
+        "which is always counted as lost; negative for a disposal cost"
     )
 
     @model_validator(mode="after")
@@ -102,12 +103,22 @@ class RecommendResponse(BaseModel):
     product_id: str
     product_name: str
     base_price: Decimal
+    unit_cost: Decimal | None = Field(
+        None,
+        description="Cost of each unit wasted that the plan was computed with: the product's "
+        "unit cost, or a share of its base price if that isn't known. Absent on records made "
+        "before waste was costed (ADR-0019).",
+    )
     source: Source
     recommended_discount: float
     recommended_price: Decimal
     plan: list[PlanStepOut]
-    expected_value: float | None = None
-    baseline_value: float | None = None
+    expected_value: float | None = Field(
+        None, description="Expected revenue minus waste cost, plus salvage, under the plan"
+    )
+    baseline_value: float | None = Field(
+        None, description="The same if the current price is kept for the rest of the day"
+    )
     expected_leftover: float | None = None
     demand: DemandOut
     model_version: int | None = None

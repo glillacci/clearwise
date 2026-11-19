@@ -18,15 +18,21 @@ from clearwise.sim.regression import (
 from clearwise.sim.runner import POLICIES
 from clearwise.sim.shop import ShopConfig
 
-TOLERANCE = Tolerance(waste_units=0.05, recovery=0.02, convergence_days=7)
+TOLERANCE = Tolerance(net_yield=0.01, convergence_days=7)
 
 
 def expected(
-    waste: int = 1000, recovery: float | None = 0.2, days: list[int | None] | None = None
+    net_yield: float | None = 0.6,
+    waste: int = 1000,
+    recovery: float | None = 0.2,
+    days: list[int | None] | None = None,
 ) -> dict[str, Expected]:
     return {
         "model": Expected(
-            waste_units=waste, recovery=recovery, convergence_days=[10] if days is None else days
+            net_yield=net_yield,
+            waste_units=waste,
+            recovery=recovery,
+            convergence_days=[10] if days is None else days,
         )
     }
 
@@ -34,10 +40,15 @@ def expected(
 def test_numbers_within_the_tolerance_pass_either_way() -> None:
     for actual in (
         expected(),
-        expected(waste=1050, recovery=0.185, days=[17]),
-        expected(waste=950, recovery=0.215, days=[3]),
+        expected(net_yield=0.591, days=[17]),
+        expected(net_yield=0.609, days=[3]),
     ):
         assert check(expected(), actual, TOLERANCE) == ([], [])
+
+
+def test_waste_and_recovery_are_recorded_but_not_checked() -> None:
+    # Net yield weighs them against each other; on their own they only give part of the view.
+    assert check(expected(), expected(waste=2000, recovery=0.05), TOLERANCE) == ([], [])
 
 
 def test_worse_numbers_are_regressions() -> None:
@@ -46,16 +57,17 @@ def test_worse_numbers_are_regressions() -> None:
         assert improvements == []
         return found
 
-    assert regressions(waste=1051) == ["model: wasted 1051 units, expected at most 1000 (+5%)"]
-    assert regressions(recovery=0.179) == ["model: recovery 17.9%, expected at least 20.0% (-2.0%)"]
-    assert regressions(recovery=None) == ["model: recovery -, expected at least 20.0% (-2.0%)"]
+    assert regressions(net_yield=0.589) == [
+        "model: net yield 58.9%, expected at least 60.0% (-1.0%)"
+    ]
+    assert regressions(net_yield=None) == ["model: net yield -, expected at least 60.0% (-1.0%)"]
     assert regressions(days=[18]) == [
         "model: settled 18 days after the cold start, expected at most 10 (+7)"
     ]
     assert regressions(days=[None]) == [
         "model: no longer settles after the cold start, expected within 10 days"
     ]
-    assert len(regressions(waste=2000, recovery=0.0, days=[40])) == 3
+    assert len(regressions(net_yield=0.3, days=[40])) == 2
 
 
 def test_better_numbers_pass_and_are_reported() -> None:
@@ -64,11 +76,8 @@ def test_better_numbers_pass_and_are_reported() -> None:
         assert regressions == []
         return found
 
-    assert improvements(expected(), expected(waste=900)) == [
-        "model: wasted 900 units, down from 1000"
-    ]
-    assert improvements(expected(), expected(recovery=0.25)) == [
-        "model: recovery 25.0%, up from 20.0%"
+    assert improvements(expected(), expected(net_yield=0.65)) == [
+        "model: net yield 65.0%, up from 60.0%"
     ]
     assert improvements(expected(days=[10, 20]), expected(days=[10, 12])) == [
         "model: settled 12 days after demand shift 1, down from 20"
@@ -108,15 +117,16 @@ def test_update_then_check_then_regress(tmp_path: Path, capsys: pytest.CaptureFi
     assert list(updated.expected) == ["none", "ladder"]
     assert updated.expected["ladder"].waste_units < updated.expected["none"].waste_units
     assert updated.expected["none"].recovery == 0.0
+    assert updated.expected["ladder"].net_yield > updated.expected["none"].net_yield  # type: ignore[operator]
 
     assert main(["--file", str(file)]) == 0  # the same run again
     assert "No regressions." in capsys.readouterr().out
 
-    # As if the ladder used to waste half as much.
-    updated.expected["ladder"].waste_units //= 2
+    # As if the ladder used to do much better.
+    updated.expected["ladder"].net_yield = 0.99
     file.write_text(updated.model_dump_json())
     assert main(["--file", str(file)]) == 1
-    assert "ladder: wasted" in capsys.readouterr().err
+    assert "ladder: net yield" in capsys.readouterr().err
 
 
 def test_the_committed_benchmark_is_a_valid_scenario() -> None:
