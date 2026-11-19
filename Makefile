@@ -51,6 +51,9 @@ sim: ## Run the demand simulator: make sim args="--days 28 --json sim.json" or a
 sim-check: ## Simulator regression check, as in CI (needs Postgres); args=--update accepts new numbers
 	$(BACKEND) uv run python -m clearwise.sim.regression $(args)
 
+notebook: ## Open the simulator notebook in JupyterLab (needs Postgres for ClearWise runs)
+	$(BACKEND) uv run --group notebooks jupyter lab notebooks/simulator.ipynb
+
 image: ## Build the Docker image locally
 	docker build -t clearwise:local .
 
@@ -62,4 +65,4 @@ rulesets: ## Create or update the branch and tag rulesets on GitHub (needs gh, r
 		else gh api -X POST repos/{owner}/{repo}/rulesets --input $$f --silent; fi && echo "ruleset $$name applied"; \
 	done
 
-.PHONY: help install services migrate migration seed api worker web api-client lint format test sim sim-check image rulesets
+.PHONY: help install services migrate migration seed api worker web api-client lint format test sim sim-check notebook image rulesets

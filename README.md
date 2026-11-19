@@ -129,6 +129,13 @@ meant to move those numbers, run `make sim-check args=--update` and commit the f
 Shops are configurable: pass a `ShopConfig` (`backend/src/clearwise/sim/shop.py`) as JSON with
 `--shop`.
 
+To explore results interactively, `make notebook` opens `backend/notebooks/simulator.ipynb` in
+JupyterLab. It runs policies on a shop of your choice, then charts and tabulates net yield over
+time, the discounts applied at each round, results by category and product, and one product's
+day across policies. It also sweeps a shop setting (such as colleague compliance) to see how
+each policy holds up. Its extra packages (JupyterLab, pandas, matplotlib) are in a separate
+`notebooks` dependency group, so neither CI nor the image installs them.
+
 **Changing the API?** The frontend's TypeScript client is generated from the backend's OpenAPI
 schema. Run `make api-client` and commit the result; CI fails if it's stale.
 
