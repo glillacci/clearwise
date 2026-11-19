@@ -25,6 +25,12 @@ dev = [
     "ruff>=0.8",
     "pyright>=1.1.390",
 ]
+notebooks = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.6.6",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.1",
+]
 
 [build-system]
 requires = ["hatchling"]

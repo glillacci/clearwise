@@ -22,3 +22,7 @@ celerybeat-schedule*
 
 # Personal Claude Code notes (CLAUDE.md is shared and committed)
 CLAUDE.local.md
+
+# Simulator notebook: saved runs and Jupyter state
+backend/notebooks/*.jsonl
+.ipynb_checkpoints/

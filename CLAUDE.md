@@ -30,6 +30,7 @@ make format             # ruff format + ruff check --fix
 make sim args="--days 28"  # simulated shop through the real recommend path (needs Postgres)
 make sim args="--compare --seeds 20"  # ClearWise against the baselines on the same days
 make sim-check          # simulator regression check, as in CI (needs Postgres, a few minutes)
+make notebook           # JupyterLab on backend/notebooks/simulator.ipynb (installs the `notebooks` dependency group)
 ```
 
 Tests (run from `backend/`). Optimiser, posterior, observation and simulator demand, baseline and regression-check tests are pure; API and end-to-end simulator tests (`test_sim.py`) need Postgres and are **skipped** unless `CLEARWISE_TEST_DATABASE_URL` is set:
