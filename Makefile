@@ -48,6 +48,9 @@ test: ## Run backend tests (API tests need CLEARWISE_TEST_DATABASE_URL)
 sim: ## Run the demand simulator: make sim args="--days 28 --json sim.json" or args="--compare"
 	$(BACKEND) uv run python -m clearwise.sim $(args)
 
+demo-data: ## Record the simulated week that the demo page (demo/index.html) plays back (needs Postgres)
+	$(BACKEND) uv run python -m clearwise.sim.replay ../demo/data.js $(args)
+
 sim-check: ## Simulator regression check, as in CI (needs Postgres); args=--update accepts new numbers
 	$(BACKEND) uv run python -m clearwise.sim.regression $(args)
 
@@ -65,4 +68,4 @@ rulesets: ## Create or update the branch and tag rulesets on GitHub (needs gh, r
 		else gh api -X POST repos/{owner}/{repo}/rulesets --input $$f --silent; fi && echo "ruleset $$name applied"; \
 	done
 
-.PHONY: help install services migrate migration seed api worker web api-client lint format test sim sim-check notebook image rulesets
+.PHONY: help install services migrate migration seed api worker web api-client lint format test sim demo-data sim-check notebook image rulesets

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClearWise demo: a week in a simulated bakery</title>
+<meta name="description" content="Watch ClearWise reduce short-dated products through the day in a simulated bakery, next to the same shop with no reductions.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --paper: #f6f7f5; --surface: #fff; --ink: #0e1a2b; --muted: #566171; --line: #d9dde2;
+  --accent: #0f766e; --context: #6b7280; --sticker: #ffd60a;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 1.35rem; line-height: 1.25; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 10px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-bottom: 16px; }
+header img { height: 34px; width: auto; display: block; }
+header .muted { font-size: .9rem; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--ink); color: #fff;
+  border-radius: 10px; padding: 12px 16px; position: sticky; top: 8px; z-index: 5; }
+.clock { font-size: 1.7rem; font-weight: 650; line-height: 1; min-width: 5.2ch; }
+.day { min-width: 6.5ch; }
+.controls button, .controls select { font: inherit; min-height: 40px; border-radius: 7px; border: 1px solid #52607a;
+  background: transparent; color: #fff; padding: 0 14px; cursor: pointer; }
+.controls select option { color: var(--ink); background: #fff; }
+.controls #play { background: #2dd4bf; border-color: #2dd4bf; color: var(--ink); font-weight: 650; min-width: 88px; }
+.controls input { flex: 1 1 160px; accent-color: #2dd4bf; min-width: 120px; }
+.controls :focus-visible { outline-color: #fff; }
+
+#status { min-height: 1.5em; margin: 12px 2px; font-weight: 550; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px; transition: box-shadow .25s; }
+.card.changed { box-shadow: 0 0 0 3px var(--accent); }
+.name { font-weight: 600; line-height: 1.25; min-height: 2.5em; }
+.label { display: flex; align-items: baseline; gap: 6px; padding: 5px 8px; border-radius: 4px; background: #eef0f2; min-height: 40px; }
+.label b { font-size: 1.25rem; }
+.label s { color: #4b5563; font-size: .85rem; }
+.label i { font-style: normal; font-size: .85rem; font-weight: 650; margin-left: auto; white-space: nowrap; }
+.reduced .label { background: var(--sticker); }
+.reduced .label s { color: var(--ink); }
+.track { height: 8px; border-radius: 4px; background: #e6e9ec; overflow: hidden; }
+.track div { height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
+.left { display: flex; justify-content: space-between; gap: 6px; font-size: .85rem; }
+.empty .label { opacity: .45; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+.figures { width: 100%; border-collapse: collapse; }
+.figures th, .figures td { padding: 5px 0; text-align: right; font-weight: 400; }
+.figures th:first-child { text-align: left; }
+.figures thead th { font-size: .85rem; font-weight: 600; vertical-align: bottom; padding-left: 10px; }
+.figures td { font-size: 1.3rem; font-weight: 600; }
+.key { display: inline-block; width: 16px; height: 0; border-top: 3px solid var(--accent); vertical-align: middle; margin-right: 6px; }
+.key.none { border-top: 3px dashed var(--context); }
+#chart { display: block; width: 100%; height: auto; touch-action: pan-y; }
+#chart text { font-size: 12px; fill: var(--muted); }
+#chart text.end { font-weight: 650; fill: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; margin-bottom: 6px; }
+#tip { min-height: 1.5em; font-size: .85rem; color: var(--muted); }
+
+.scroll { overflow-x: auto; }
+.week { width: 100%; border-collapse: collapse; min-width: 640px; }
+.week th, .week td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); font-weight: 400; }
+.week th:first-child { text-align: left; }
+.week thead th { font-size: .85rem; color: var(--muted); }
+.week thead tr:first-child th { text-align: center; color: var(--ink); font-weight: 650; }
+.week tfoot th, .week tfoot td { font-weight: 650; border-bottom: 0; }
+.notes { font-size: .9rem; color: var(--muted); display: grid; gap: 8px; max-width: 80ch; }
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .wrap { padding: 14px 12px 32px; }
+  .shelf { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .controls { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.svg" alt="ClearWise">
+    <div>
+      <h1>A week in a simulated bakery</h1>
+      <p class="muted">Recorded from ClearWise’s pricing engine. The shop and its customers are simulated.</p>
+    </div>
+  </header>
+
+  <div class="controls" role="group" aria-label="Playback">
+    <button id="play" type="button">Play</button>
+    <span class="day" id="day"></span><span class="clock" id="clock"></span>
+    <input id="scrub" type="range" min="0" step="1" aria-label="Time of day">
+    <button id="next" type="button">Next reductions</button>
+    <select id="days" aria-label="Day"></select>
+    <select id="speed" aria-label="Speed">
+      <option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option>
+    </select>
+  </div>
+  <p id="status" aria-live="polite"></p>
+
+  <div class="layout">
+    <section aria-label="ClearWise shop shelf"><ul class="shelf" id="shelf"></ul></section>
+    <aside>
+      <section class="panel">
+        <h2>Today so far</h2>
+        <table class="figures">
+          <thead><tr><td></td><th scope="col">No reductions</th><th scope="col">ClearWise</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" id="left-label">Units on the shelf</th><td id="left-none"></td><td id="left-model"></td></tr>
+            <tr><th scope="row">Units sold</th><td id="sold-none"></td><td id="sold-model"></td></tr>
+            <tr><th scope="row">Takings</th><td id="cash-none"></td><td id="cash-model"></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="panel">
+        <h2>Units left on the shelf</h2>
+        <div class="legend"><span><span class="key"></span>ClearWise</span><span><span class="key none"></span>No reductions</span></div>
+        <svg id="chart" viewBox="0 0 346 210" role="img" aria-label="Units left on the shelf through the day, with ClearWise and with no reductions"></svg>
+        <p id="tip"></p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
+    <h2>Results at closing</h2>
+    <div class="scroll"><table class="week">
+      <thead>
+        <tr><th></th><th colspan="3" scope="colgroup">Units wasted</th><th colspan="3" scope="colgroup">Net yield</th></tr>
+        <tr><th scope="col">Day</th><th scope="col">No reductions</th><th scope="col">Fixed ladder</th><th scope="col">ClearWise</th>
+          <th scope="col">No reductions</th><th scope="col">Fixed ladder</th><th scope="col">ClearWise</th></tr>
+      </thead>
+      <tbody id="week"></tbody><tfoot id="total"></tfoot>
+    </table></div>
+  </section>
+  <div class="notes" id="notes"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const R = window.REPLAY;
+const $ = (id) => document.getElementById(id);
+const money = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const weekday = (iso, style) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: style, timeZone: "UTC" });
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const SHOPS = ["none", "model"];
+const SLOTS = R.days[0].timeline.model.length; // step SLOTS is closing time
+
+// Everything shown for one shop at one step: the start of a slot, or closing.
+function at(day, shop, step) {
+  const slots = R.days[day].timeline[shop];
+  const slot = slots[Math.min(step, SLOTS - 1)];
+  const past = slots.slice(0, step);
+  return {
+    stock: step < SLOTS ? slot.stock : slot.stock.map((s, j) => s - slot.sold[j]),
+    price: slot.price, discount: slot.discount,
+    stocked: R.products.map((_, j) => sum(slots.slice(0, step + 1).map((s) => s.added[j]))),
+    sold: sum(past.map((s) => sum(s.sold))),
+    cash: sum(past.map((s) => sum(s.sold.map((n, j) => n * s.price[j])))),
+  };
+}
+const timeOf = (step) => (step < SLOTS ? R.days[0].timeline.model[step].time : R.closes);
+const ROUND_STEPS = R.rounds.map((r) => R.days[0].timeline.model.findIndex((s) => s.time === r));
+// Products ClearWise reduced further at this step.
+function changes(day, step) {
+  if (!ROUND_STEPS.includes(step)) return [];
+  const slots = R.days[day].timeline.model;
+  return R.products.map((_, j) => j).filter((j) => slots[step].discount[j] > slots[step - 1].discount[j] && slots[step].stock[j] > 0);
+}
+
+let day = 0, step = 0, playing = false, timer = 0;
+// #day=3&time=18:00 opens the page paused at that point.
+const link = new URLSearchParams(location.hash.slice(1));
+if (link.has("day")) day = Math.min(R.days.length - 1, Math.max(0, Number(link.get("day")) - 1 || 0));
+if (link.has("time")) for (let s = 0; s <= SLOTS; s++) if (timeOf(s) === link.get("time")) step = s;
+
+const cards = R.products.map((p) => {
+  const card = el("li", undefined, "card"), label = el("div", undefined, "label");
+  const price = el("b"), was = el("s"), off = el("i"), track = el("div", undefined, "track"), bar = el("div");
+  const row = el("div", undefined, "left"), left = el("strong"), other = el("span", undefined, "muted");
+  label.append(price, was, off); track.append(bar); row.append(left);
+  card.append(el("div", p.name, "name"), label, track, row, other);
+  other.style.fontSize = ".8rem";
+  $("shelf").append(card);
+  return { card, price, was, off, bar, left, other };
+});
+R.days.forEach((d, i) => { const o = el("option", `Day ${i + 1}: ${weekday(d.date, "long")}`); o.value = i; $("days").append(o); });
+$("scrub").max = SLOTS;
+
+function render() {
+  const closed = step === SLOTS, shops = Object.fromEntries(SHOPS.map((s) => [s, at(day, s, step)]));
+  const cw = shops.model, changed = changes(day, step);
+  $("day").textContent = weekday(R.days[day].date, "long");
+  $("clock").textContent = timeOf(step);
+  $("days").value = day; $("scrub").value = step; $("scrub").setAttribute("aria-valuetext", timeOf(step));
+  cards.forEach((c, j) => {
+    const p = R.products[j], n = cw.stock[j], reduced = cw.discount[j] > 0;
+    c.card.className = `card${reduced ? " reduced" : ""}${n === 0 ? " empty" : ""}${changed.includes(j) ? " changed" : ""}`;
+    c.price.textContent = money.format(cw.price[j]);
+    c.was.textContent = reduced ? money.format(p.price) : "";
+    c.off.textContent = reduced ? `−${Math.round(cw.discount[j] * 100)}%` : "";
+    c.bar.style.width = `${(100 * n) / cw.stocked[j]}%`;
+    c.left.textContent = n === 0 ? "Sold out" : closed ? `${n} wasted` : `${n} left`;
+    c.other.textContent = `No reductions: ${shops.none.stock[j]} ${closed ? "wasted" : "left"}`;
+  });
+  $("left-label").textContent = closed ? "Units wasted" : "Units on the shelf";
+  for (const s of SHOPS) {
+    $(`left-${s}`).textContent = sum(shops[s].stock);
+    $(`sold-${s}`).textContent = shops[s].sold;
+    $(`cash-${s}`).textContent = pounds.format(shops[s].cash);
+  }
+  const round = ROUND_STEPS.includes(step);
+  const text = closed
+    ? `Closed. ${sum(cw.stock)} units wasted with ClearWise, ${sum(shops.none.stock)} with no reductions.`
+    : round
+      ? changed.length
+        ? `${timeOf(step)} reductions: ClearWise lowered ${changed.length} ${changed.length === 1 ? "price" : "prices"}.`
+        : `${timeOf(step)} reductions: ClearWise kept every price as it is.`
+      : step < ROUND_STEPS[0]
+        ? `The shop is open at full price. First reductions at ${R.rounds[0]}.`
+        : (() => { const next = ROUND_STEPS.find((r) => r > step); return next ? `Next reductions at ${timeOf(next)}.` : `Last reductions done. Closing at ${R.closes}.`; })();
+  if ($("status").textContent !== text) $("status").textContent = text;
+  $("play").textContent = playing ? "Pause" : day === R.days.length - 1 && closed ? "Replay" : "Play";
+  drawChart(); drawWeek(closed);
+}
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; $("chart").append(e); return e; };
+const X0 = 32, X1 = 314, Y0 = 178, Y1 = 14;
+const x = (s) => X0 + ((X1 - X0) * s) / SLOTS;
+const series = (d) => Object.fromEntries(SHOPS.map((s) => [s, Array.from({ length: SLOTS + 1 }, (_, i) => sum(at(d, s, i).stock))]));
+const SERIES = R.days.map((_, i) => series(i));
+function drawChart() {
+  const data = SERIES[day], top = Math.ceil(Math.max(...data.none, ...data.model) / 50) * 50;
+  const y = (v) => Y0 - ((Y0 - Y1) * v) / top;
+  $("chart").replaceChildren();
+  for (let v = 0; v <= top; v += top > 200 ? 100 : 50) {
+    svg("line", { x1: X0, x2: X1, y1: y(v), y2: y(v), stroke: v ? "#e6e9ec" : "#9aa4b2" });
+    svg("text", { x: X0 - 6, y: y(v) + 4, "text-anchor": "end" }, v);
+  }
+  [0, ...ROUND_STEPS, SLOTS].forEach((s) => {
+    if (s && s < SLOTS) svg("line", { x1: x(s), x2: x(s), y1: Y0, y2: Y0 + 5, stroke: "#9aa4b2" });
+    if (s !== ROUND_STEPS.at(-1) && s !== ROUND_STEPS[0]) svg("text", { x: x(s), y: Y0 + 19, "text-anchor": "middle" }, timeOf(s));
+  });
+  const ends = SHOPS.map((s) => ({ s, v: data[s][step], y: y(data[s][step]) }));
+  for (const { s, y: cy } of ends) {
+    const color = s === "model" ? "var(--accent)" : "var(--context)";
+    const d = data[s].slice(0, step + 1).map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    svg("path", { d, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", ...(s === "none" && { "stroke-dasharray": "5 4" }) });
+    svg("circle", { cx: x(step), cy, r: 4.5, fill: color, stroke: "#fff", "stroke-width": 2 });
+  }
+  // Label the ends only once the lines are far enough apart to read.
+  if (Math.abs(ends[0].y - ends[1].y) > 13) for (const e of ends) svg("text", { x: x(step) + 8, y: e.y + 4, class: "end" }, e.v);
+}
+$("chart").addEventListener("pointermove", (e) => {
+  const box = $("chart").getBoundingClientRect(), px = ((e.clientX - box.left) / box.width) * 346;
+  const s = Math.max(0, Math.min(step, Math.round(((px - X0) / (X1 - X0)) * SLOTS)));
+  $("tip").textContent = `${timeOf(s)}: ClearWise ${SERIES[day].model[s]}, no reductions ${SERIES[day].none[s]}`;
+});
+$("chart").addEventListener("pointerleave", () => { $("tip").textContent = ""; });
+
+const POLICIES = ["none", "ladder", "model"];
+const netYield = (rs) => (sum(rs.map((r) => r.revenue)) - sum(rs.map((r) => r.wasteCost))) / sum(rs.map((r) => r.stockedValue));
+function weekRow(name, days) {
+  const tr = el("tr"), th = el("th", name); th.scope = "row"; tr.append(th);
+  for (const p of POLICIES) tr.append(el("td", days.length ? sum(days.map((d) => d.results[p].waste)) : "–"));
+  for (const p of POLICIES) tr.append(el("td", days.length ? pct(netYield(days.map((d) => d.results[p]))) : "–"));
+  return tr;
+}
+let drawn = -1;
+function drawWeek(closed) {
+  const done = day + (closed ? 1 : 0);
+  if (done === drawn) return;
+  drawn = done;
+  $("week").replaceChildren(...R.days.map((d, i) => weekRow(weekday(d.date, "long"), i < done ? [d] : [])));
+  $("total").replaceChildren(weekRow(done === R.days.length ? "Whole week" : "Week so far", R.days.slice(0, done)));
+}
+
+const b = R.benchmark;
+$("notes").append(
+  el("p", "Net yield is revenue minus the cost of what was wasted, as a share of the retail value of everything stocked. 100% would mean selling everything at full price."),
+  el("p", "The fixed ladder gives every product the same discount at each round: 10%, 25%, 50%, then 75% off. All three shops get the same stock, on the same days."),
+  el("p", `ClearWise had already learned from ${R.warmUpDays} days of this shop’s sales before the week shown. This is one simulated week, and results vary. Across ${b.seeds} simulated shops over ${b.days} days, average net yield was ${pct(b.netYield.none)} with no reductions, ${pct(b.netYield.ladder)} with the fixed ladder and ${pct(b.netYield.model)} with ClearWise.`),
+);
+
+function go(d, s) { day = d; step = s; render(); }
+function advance() {
+  if (step < SLOTS) go(day, step + 1);
+  else if (day < R.days.length - 1) go(day + 1, 0);
+  else { playing = false; render(); return; }
+  schedule();
+}
+function schedule() {
+  clearTimeout(timer);
+  if (!playing) return;
+  const wait = step === SLOTS ? 4000 : changes(day, step).length ? 2600 : 650;
+  timer = setTimeout(advance, wait / Number($("speed").value));
+}
+function setPlaying(on) { playing = on; render(); schedule(); }
+$("play").onclick = () => {
+  if (!playing && day === R.days.length - 1 && step === SLOTS) { day = 0; step = 0; }
+  setPlaying(!playing);
+};
+$("next").onclick = () => {
+  playing = false; clearTimeout(timer);
+  const next = ROUND_STEPS.find((r) => r > step);
+  if (next !== undefined) go(day, next);
+  else if (day < R.days.length - 1) go(day + 1, ROUND_STEPS[0]);
+  else go(day, SLOTS);
+};
+$("scrub").oninput = (e) => { playing = false; clearTimeout(timer); go(day, Number(e.target.value)); };
+$("days").onchange = (e) => { go(Number(e.target.value), 0); schedule(); };
+$("speed").onchange = schedule;
+render();
+</script>
+</body>
+</html>
