@@ -10,6 +10,10 @@ short date, enters how many are on the shelf, and gets the reduced price to appl
 plan for later rounds if it doesn't sell. Central teams review every recommendation and what
 colleagues did with it.
 
+**See it in action:** [watch a simulated week](https://demo.clearwise.tech) in a bakery, with and
+without ClearWise, or [try the app](https://app.clearwise.tech) yourself. The app runs on simulated
+shops that everyone shares, and it resets regularly.
+
 It works for a single shop on one small server and scales out to large chains by running more
 containers.
 
@@ -150,17 +154,22 @@ generated file, and commit it; CI fails if models and migrations disagree.
 backend/src/clearwise/
   domain/       Pure logic, no I/O: optimiser, demand posterior, observations from stock events
   services/     Use cases: create recommendations, record actions, stock and counts, demand
-                learning, review queries, catalog
+                learning, review queries, catalog, admin data management
   api/          FastAPI routes under /api/v1 (thin: validation and auth only)
   db/           SQLAlchemy tables; migrations live in backend/alembic
   workers/      Celery app and scheduled jobs
   auth/         Roles and the development-only auth stub
   sim/          Demand simulator: simulated shops driving the real recommend path
+  scripts/      Demo catalog seed and OpenAPI export
 frontend/src/
   store/        Store colleague screens (mobile first)
   central/      Central review screens (desktop first)
   admin/        Administrator data screens: upload, browse, edit, delete, change history
+  components/   Pieces shared by all screens
   api/          Generated typed client and helpers
+demo/           Static page that replays a simulated week (`make demo-data` re-records it)
+docs/           Architecture decisions (`adr/`), brand assets and the hosted demo app
+examples/       Sample CSV files for the Data screens
 ```
 
 ## Extending it
@@ -189,6 +198,10 @@ from their starting estimates.
 `unit_cost`, `barcode` and `category`. Any other column (for example `typical_daily_units`) is stored as a
 product attribute.
 
+**Load stock movements.** Administrators can upload a CSV of deliveries, sales, waste and other
+stock events from the Data screens, or to `POST /api/v1/stock/events/import`. Events already stored
+are skipped, so uploading a file twice is harmless. See `examples/stock_events.csv` for the columns.
+
 **Correct stored data.** Administrators can browse, change and delete products and stock events
 from the Data screens (or `/api/v1/admin/...`). Every change is kept in a change history with the
 values before and after.
@@ -211,15 +224,17 @@ Settings are environment variables prefixed with `CLEARWISE_`. The main ones:
 | `CLEARWISE_DEFAULT_SALVAGE_VALUE_PER_UNIT` | −0.05 | Value of each unit wasted on top of its cost; negative for a disposal cost |
 | `CLEARWISE_DEMAND_FORGETTING` | 0.97 | Daily discount on old evidence: a memory of about 33 days |
 
-Real authentication (OIDC, with Keycloak as the self-hosted default) is not implemented yet, so
-the current build is for development and evaluation only.
+Real authentication is not implemented yet, so the current build is for development and evaluation
+only. The plan is built-in accounts, with OIDC as an option for larger retailers
+([ADR-0012](docs/adr/0012-authentication.md)).
 
 ## Releases and deployment
 
 Every pull request is linted, type-checked, tested and built. Every merge to `main` publishes a
 multi-platform image (amd64 and arm64) to GitHub Container Registry, tagged `edge` and
-`sha-<commit>`. Pushing a version tag such as `v1.2.0` publishes `1.2.0`, `1.2` and `latest`, so
-`latest` only ever points at a release. Images are scanned with Trivy, signed with Cosign, and
+`sha-<commit>`. Pushing a version tag such as `v1.2.0` on a release branch publishes `1.2.0` and
+`1.2`, plus `latest` if it is the highest stable version, so `latest` only ever points at a release.
+There is no release yet. Images are scanned with Trivy, signed with Cosign, and
 carry an SBOM and build provenance.
 
 The same image runs every role: the API by default, and workers with a Celery command (see
