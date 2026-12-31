@@ -139,6 +139,7 @@ def create_recommendation(
         cost,
         DemandOut(rates=list(parameters.rates), theta=parameters.theta, factor=factor),
         learned.version,
+        at,
     )
     record = Recommendation(
         id=response.recommendation_id,
@@ -185,6 +186,7 @@ def _build_response(
     cost: Decimal,
     parameters: DemandOut,
     model_version: int | None,
+    at: datetime,
 ) -> RecommendResponse:
     steps = [
         PlanStepOut(
@@ -198,7 +200,7 @@ def _build_response(
     ]
     return RecommendResponse(
         recommendation_id=uuid.uuid4(),
-        created_at=datetime.now(UTC),
+        created_at=at,
         store_id=req.store_id,
         product_id=product.id,
         product_name=product.name,
@@ -217,8 +219,14 @@ def _build_response(
 
 
 def record_action(
-    db: Session, user: CurrentUser, recommendation_id: uuid.UUID, req: ActionRequest
+    db: Session,
+    user: CurrentUser,
+    recommendation_id: uuid.UUID,
+    req: ActionRequest,
+    *,
+    at: datetime | None = None,
 ) -> ActionOut:
+    """``at`` defaults to now; the simulator passes the simulated time."""
     recommendation = db.get(Recommendation, recommendation_id)
     if recommendation is None:
         raise NotFoundError("Recommendation not found")
@@ -226,7 +234,7 @@ def record_action(
         raise ForbiddenError("Only colleagues of that store can record actions")
     action = RecommendationAction(
         recommendation_id=recommendation_id,
-        created_at=datetime.now(UTC),
+        created_at=at or datetime.now(UTC),
         action=req.action,
         applied_price=req.applied_price
         if req.action == "overridden"

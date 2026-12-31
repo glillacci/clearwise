@@ -127,13 +127,15 @@ def run_simulation(
     start: date,
     seed: int = 0,
     policy: Policy = "model",
+    store_id: str | None = None,
 ) -> SimulationReport:
     """Simulate ``days`` trading days from ``start``, priced by ClearWise. ``db`` should be a
     scratch database: the run writes its catalog, stock events and every recommendation and
-    action into it. Each run is a store of its own there, so runs don't learn from each other.
+    action into it. Each run is a store of its own there, so runs don't learn from each other,
+    unless ``store_id`` names the store to run as.
     """
     run = _new_run(shop, seed)
-    store_id = f"{shop.store_id}-{uuid.uuid4().hex[:8]}"
+    store_id = store_id or f"{shop.store_id}-{uuid.uuid4().hex[:8]}"
     settings = shop.settings(store_id)
     config = shop.problem_config()
     user = CurrentUser(user_id="sim-colleague", role="store", store_id=store_id)
@@ -441,6 +443,7 @@ def _recommend(
         user,
         response.recommendation_id,
         ActionRequest(action=ask.action, applied_price=None),
+        at=ask.at,
     )
     return _Advice(
         discount=response.recommended_discount,

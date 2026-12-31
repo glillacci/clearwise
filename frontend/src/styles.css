@@ -62,6 +62,7 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
 }
 .brand { display: flex; align-items: center; flex: none; }
 .brand img { display: block; height: 28px; width: auto; }
+.demo-note { margin: 0; padding: 0.5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 0.875rem; }
 .topbar-meta { opacity: 0.8; white-space: nowrap; }
 .topnav { display: flex; gap: 1rem; }
 .topnav a { color: inherit; opacity: 0.75; text-decoration: none; }

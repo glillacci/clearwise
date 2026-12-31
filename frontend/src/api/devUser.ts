@@ -4,6 +4,9 @@
 
 export type DevUser = { userId: string; role: "store" | "central" | "admin"; storeId?: string };
 
+/** The hosted demo build (docs/hosted-demo.md): simulated data that anyone can change. */
+export const DEMO = import.meta.env.VITE_DEMO === "true";
+
 const KEY = "clearwise.devUser";
 
 export const DEV_USERS: DevUser[] = [
@@ -12,6 +15,16 @@ export const DEV_USERS: DevUser[] = [
   { userId: "reviewer-1", role: "central" },
   { userId: "admin-1", role: "admin" },
 ];
+
+const DEMO_LABELS: Record<string, string> = {
+  "colleague-1": "Colleague, store 1",
+  "colleague-2": "Colleague, store 2",
+  "reviewer-1": "Central reviewer",
+  "admin-1": "Administrator",
+};
+
+export const userLabel = (user: DevUser) =>
+  (DEMO && DEMO_LABELS[user.userId]) || `${user.userId} (${user.role === "store" ? user.storeId : user.role})`;
 
 export const homePath = (user: DevUser) =>
   user.role === "store" ? "/store" : user.role === "admin" ? "/admin" : "/review";

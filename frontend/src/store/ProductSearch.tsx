@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { api, formatPrice, type Schemas } from "../api/client";
+import { DEMO } from "../api/devUser";
 
 type Product = Schemas["ProductOut"];
 
@@ -19,7 +20,8 @@ export default function ProductSearch({ onSelect }: { onSelect: (p: Product) => 
 
   const results = useQuery({
     queryKey: ["products", query],
-    enabled: query.length > 0,
+    // Demo visitors don't know the catalog, so they get a list to pick from.
+    enabled: DEMO || query.length > 0,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/catalog/products", {
         params: { query: { q: query } },

@@ -31,6 +31,7 @@ make sim args="--days 28"  # simulated shop through the real recommend path (nee
 make sim args="--compare --seeds 20"  # ClearWise against the baselines on the same days
 make sim-check          # simulator regression check, as in CI (needs Postgres, a few minutes)
 make demo-data          # re-record demo/data.js, the simulated week demo/index.html plays back (needs Postgres)
+make demo-deploy        # hosted demo app to Cloud Run; make demo-reset restores its data (docs/hosted-demo.md)
 make notebook           # JupyterLab on backend/notebooks/simulator.ipynb (installs the `notebooks` dependency group)
 ```
 
@@ -95,6 +96,10 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 - Colours: ink `#0E1A2B`, accent `#0F766E` on light backgrounds, `#2DD4BF` on dark.
 - Fonts: Space Grotesk 600 for the wordmark only; Inter for the UI.
 - `demo/` (the public demo page, static files with no build step) has its own copies of `logo.svg` and `favicon.svg`.
+
+## Hosted demo app
+
+See `docs/hosted-demo.md`. The `demo` target in the `Dockerfile` is the normal app plus a throwaway Postgres in the same container, filled by `sim/hosted_demo.py` when the image is built; at startup only the dates are moved up to yesterday (`docker/demo-start.sh`). A new table or date column that holds history needs adding to `_SHIFT` there. The frontend is built with `VITE_DEMO=true` (`DEMO` in `src/api/devUser.ts`) for the demo notice, role names and product list. The last stage in the `Dockerfile` must stay the normal image, since CI and Compose build the default target.
 
 ## Extension points
 
