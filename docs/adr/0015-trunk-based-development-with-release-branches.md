@@ -1,6 +1,6 @@
 # 0015. Trunk-based development on `main`, with a release branch per minor version
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-09
 
 ## Context and problem statement

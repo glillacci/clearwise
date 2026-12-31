@@ -20,8 +20,8 @@ To propose a decision, copy [`template.md`](template.md) to the next number, set
 | [0012](0012-authentication.md) | Built-in accounts by default, OIDC for larger retailers | Accepted |
 | [0013](0013-packaging-and-releases.md) | One container image, Docker Compose, and tag-based releases | Accepted |
 | [0014](0014-simulator-and-benchmarks.md) | A demand simulator for development, testing and benchmarks | Accepted |
-| [0015](0015-trunk-based-development-with-release-branches.md) | Trunk-based development on `main`, with a release branch per minor version | Proposed |
-| [0016](0016-stock-event-ledger.md) | Stock is an append-only ledger of events per batch | Proposed |
-| [0017](0017-admin-data-management-with-audit-trail.md) | Administrators can correct stored data, with an audit trail | Proposed |
-| [0018](0018-learn-the-intraday-profile-per-product.md) | Learn each product's intraday profile, as one demand rate per interval | Proposed |
+| [0015](0015-trunk-based-development-with-release-branches.md) | Trunk-based development on `main`, with a release branch per minor version | Accepted |
+| [0016](0016-stock-event-ledger.md) | Stock is an append-only ledger of events per batch | Accepted |
+| [0017](0017-admin-data-management-with-audit-trail.md) | Administrators can correct stored data, with an audit trail | Accepted |
+| [0018](0018-learn-the-intraday-profile-per-product.md) | Learn each product's intraday profile, as one demand rate per interval | Accepted |
 | [0019](0019-cost-waste-at-unit-cost-and-lead-with-net-yield.md) | Cost waste at the product's unit cost, and lead with net yield | Accepted |

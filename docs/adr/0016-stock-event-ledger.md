@@ -1,6 +1,6 @@
 # 0016. Stock is an append-only ledger of events per batch
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-13
 
 ## Context and problem statement
