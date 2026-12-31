@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
-import { DEV_USERS, getDevUser, homePath, setDevUser, type DevUser } from "./api/devUser";
+import { DEMO, DEV_USERS, getDevUser, homePath, setDevUser, userLabel, type DevUser } from "./api/devUser";
 import logoReversed from "./assets/logo-reversed.svg";
 import logo from "./assets/logo.svg";
 
@@ -34,6 +34,12 @@ export default function App() {
         )}
         <DevUserSwitcher user={user} onChange={setUser} />
       </header>
+      {DEMO && (
+        <p className="demo-note">
+          This is a demo with simulated shops. Use the menu at the top to try each role. Everyone shares the
+          same data, and it resets regularly.
+        </p>
+      )}
       <main>
         <Suspense fallback={<p className="muted pad">Loading…</p>}>
           <Routes>
@@ -59,7 +65,7 @@ function DevUserSwitcher({ user, onChange }: { user: DevUser; onChange: (u: DevU
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return (
-    <label className="dev-switch" title="Development only: pretend to be another user">
+    <label className="dev-switch" title={DEMO ? "Try ClearWise as each kind of user" : "Development only: pretend to be another user"}>
       <span>Signed in as</span>
       <select
         value={user.userId}
@@ -73,7 +79,7 @@ function DevUserSwitcher({ user, onChange }: { user: DevUser; onChange: (u: DevU
       >
         {DEV_USERS.map((u) => (
           <option key={u.userId} value={u.userId}>
-            {`${u.userId} (${u.role === "store" ? u.storeId : u.role})`}
+            {userLabel(u)}
           </option>
         ))}
       </select>

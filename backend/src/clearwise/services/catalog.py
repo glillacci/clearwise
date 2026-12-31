@@ -15,7 +15,8 @@ KNOWN_COLUMNS = REQUIRED_COLUMNS | {"unit_cost", "barcode", "category"}
 
 
 def search_products(db: Session, query: str, limit: int = 20) -> list[Product]:
-    """Exact matches on product code or barcode first (scanners), then name matches.
+    """Exact matches on product code or barcode first (scanners), then name matches. An empty
+    query lists the first products by name.
 
     TODO(search): trigram index (pg_trgm) for fuzzy name search on large catalogs.
     """

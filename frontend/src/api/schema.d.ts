@@ -1331,8 +1331,8 @@ export interface operations {
     };
     search_products_api_v1_catalog_products_get: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
             };
             header?: {
                 "x-dev-user"?: string | null;

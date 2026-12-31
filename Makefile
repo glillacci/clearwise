@@ -3,6 +3,11 @@
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
 
+DEMO_PROJECT ?= clearwise-514918
+DEMO_REGION ?= europe-west1
+DEMO_SERVICE ?= clearwise-demo
+DEMO_IMAGE ?= $(DEMO_REGION)-docker.pkg.dev/$(DEMO_PROJECT)/clearwise/demo:latest
+
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
@@ -57,6 +62,20 @@ sim-check: ## Simulator regression check, as in CI (needs Postgres); args=--upda
 notebook: ## Open the simulator notebook in JupyterLab (needs Postgres for ClearWise runs)
 	$(BACKEND) uv run --group notebooks jupyter lab notebooks/simulator.ipynb
 
+demo-image: ## Build the hosted demo app: the app with a throwaway, pre-filled database inside
+	docker build --platform linux/amd64 --provenance=false --target demo -t $(DEMO_IMAGE) .
+
+demo-deploy: demo-image ## Deploy the hosted demo app to Cloud Run (docs/hosted-demo.md)
+	docker push $(DEMO_IMAGE)
+	gcloud run deploy $(DEMO_SERVICE) --project $(DEMO_PROJECT) --region $(DEMO_REGION) \
+		--image $(DEMO_IMAGE) --port 8000 --allow-unauthenticated \
+		--execution-environment gen2 --cpu 1 --memory 1Gi --cpu-boost \
+		--min-instances 0 --max-instances 1
+
+demo-reset: ## Put the hosted demo app back to its starting data
+	gcloud run services update $(DEMO_SERVICE) --project $(DEMO_PROJECT) --region $(DEMO_REGION) \
+		--update-env-vars DEMO_RESET_AT=$$(date +%s)
+
 image: ## Build the Docker image locally
 	docker build -t clearwise:local .
 
@@ -68,4 +87,4 @@ rulesets: ## Create or update the branch and tag rulesets on GitHub (needs gh, r
 		else gh api -X POST repos/{owner}/{repo}/rulesets --input $$f --silent; fi && echo "ruleset $$name applied"; \
 	done
 
-.PHONY: help install services migrate migration seed api worker web api-client lint format test sim demo-data sim-check notebook image rulesets
+.PHONY: help install services migrate migration seed api worker web api-client lint format test sim demo-data demo-image demo-deploy demo-reset sim-check notebook image rulesets

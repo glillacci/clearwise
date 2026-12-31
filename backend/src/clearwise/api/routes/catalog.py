@@ -12,7 +12,7 @@ router = APIRouter(prefix="/catalog", tags=["catalog"])
 
 @router.get("/products", response_model=list[ProductOut])
 def search_products(
-    db: DbSession, user: User, q: Annotated[str, Query(min_length=1, max_length=100)]
+    db: DbSession, user: User, q: Annotated[str, Query(max_length=100)] = ""
 ) -> list[Product]:
     return catalog.search_products(db, q)
 

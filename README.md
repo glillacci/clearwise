@@ -63,6 +63,8 @@ docker compose run --rm api python -m clearwise.scripts.seed   # demo products
 Open <http://localhost:8000>. Use the "Signed in as" menu to switch between a store colleague,
 a central reviewer and an administrator. API docs are at <http://localhost:8000/api/v1/docs>.
 
+To host a public, self-resetting demo of the app, see [docs/hosted-demo.md](docs/hosted-demo.md).
+
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/), Node 22 and Docker. `make help` lists every task.
