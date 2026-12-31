@@ -69,7 +69,11 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
 .topnav a.active { opacity: 1; text-decoration: underline; text-underline-offset: 0.3em; }
 .dev-switch { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
 .dev-switch select { font: inherit; min-height: 36px; padding: 0.25rem 0.5rem; max-width: 12rem; }
+.github-link { display: flex; flex: none; padding: 0.375rem; margin: -0.375rem; color: inherit; }
 @media (max-width: 30rem) {
+  .topbar { gap: 0.75rem; }
+  .dev-switch { min-width: 0; }
+  .dev-switch select { width: 100%; }
   .dev-switch > span { display: none; }
 }
 

@@ -5,6 +5,7 @@ import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom"
 import { DEMO, DEV_USERS, getDevUser, homePath, setDevUser, userLabel, type DevUser } from "./api/devUser";
 import logoReversed from "./assets/logo-reversed.svg";
 import logo from "./assets/logo.svg";
+import GitHubLink from "./components/GitHubLink";
 
 // Route-level code splitting: store devices never download the review or admin screens.
 const AdminData = lazy(() => import("./admin/AdminData"));
@@ -25,7 +26,7 @@ export default function App() {
             <img src={logoReversed} alt="ClearWise" width={120} height={28} />
           </picture>
         </NavLink>
-        {user.role === "store" && <span className="topbar-meta">{user.storeId}</span>}
+        {user.role === "store" && !DEMO && <span className="topbar-meta">{user.storeId}</span>}
         {user.role === "admin" && (
           <nav className="topnav" aria-label="Sections">
             <NavLink to="/admin">Data</NavLink>
@@ -33,6 +34,7 @@ export default function App() {
           </nav>
         )}
         <DevUserSwitcher user={user} onChange={setUser} />
+        <GitHubLink />
       </header>
       {DEMO && (
         <p className="demo-note">
