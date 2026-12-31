@@ -1,6 +1,7 @@
 """Simulator baselines, metrics and the policy comparison. Pure: no database."""
 
 from datetime import date
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -280,3 +281,23 @@ def test_command_line_compares_baselines_without_a_database(
     assert "policy pacing" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main(["--policy", "none", "--seeds", "3"])  # several seeds only make sense compared
+
+
+def test_the_timeline_plays_back_the_day() -> None:
+    shop = ShopConfig(n_products=6, restock_share_of_products=1.0)
+    report = run_baseline(shop, FixedLadder(shop), days=2, start=MONDAY, seed=1)
+    for day in report.days:
+        assert (day.timeline[0].time, day.timeline[-1].time) == ("08:00", "20:30")
+        for before, after in pairwise(day.timeline):
+            left = [s - n for s, n in zip(before.stock, before.sold, strict=True)]
+            assert after.stock == [x + a for x, a in zip(left, after.added, strict=True)]
+        slots = {slot.time: slot for slot in day.timeline}
+        for j, p in enumerate(day.products):
+            assert sum(s.added[j] for s in day.timeline) == p.stocked
+            assert sum(s.sold[j] for s in day.timeline) == p.sold
+            assert day.timeline[-1].stock[j] - day.timeline[-1].sold[j] == p.leftover
+            takings = sum(s.sold[j] * s.price[j] for s in day.timeline)
+            assert takings == pytest.approx(p.revenue, abs=0.01)
+            for r in p.rounds:
+                assert slots[r.round].stock[j] == r.stock
+                assert slots[r.round].discount[j] == r.applied_discount

@@ -30,6 +30,7 @@ make format             # ruff format + ruff check --fix
 make sim args="--days 28"  # simulated shop through the real recommend path (needs Postgres)
 make sim args="--compare --seeds 20"  # ClearWise against the baselines on the same days
 make sim-check          # simulator regression check, as in CI (needs Postgres, a few minutes)
+make demo-data          # re-record demo/data.js, the simulated week demo/index.html plays back (needs Postgres)
 make notebook           # JupyterLab on backend/notebooks/simulator.ipynb (installs the `notebooks` dependency group)
 ```
 
@@ -93,6 +94,7 @@ The optimiser plans across all remaining rounds, but only the first step (`Plan.
 - Never edit the artwork by hand.
 - Colours: ink `#0E1A2B`, accent `#0F766E` on light backgrounds, `#2DD4BF` on dark.
 - Fonts: Space Grotesk 600 for the wordmark only; Inter for the UI.
+- `demo/` (the public demo page, static files with no build step) has its own copies of `logo.svg` and `favicon.svg`.
 
 ## Extension points
 

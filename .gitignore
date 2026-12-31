@@ -26,3 +26,6 @@ CLAUDE.local.md
 # Simulator notebook: saved runs and Jupyter state
 backend/notebooks/*.jsonl
 .ipynb_checkpoints/
+
+# Firebase Hosting (demo page): local deploy cache
+.firebase/

@@ -59,11 +59,27 @@ class ProductDay(BaseModel):
         return self.opening_stock + self.added
 
 
+class SlotRecord(BaseModel):
+    """One time slot of the day, for playing the day back. Lists follow the products' order."""
+
+    time: str
+    """When the slot starts. Restocks and reductions happen then, before anything sells."""
+    added: list[int]
+    """Units put out at the start of the slot: the morning bake or a restock."""
+    stock: list[int]
+    """On the shelf at the start of the slot, including ``added``."""
+    discount: list[float]
+    price: list[float]
+    sold: list[int]
+    """Units sold during the slot, at ``price``."""
+
+
 class DayReport(BaseModel):
     day: date
     footfall: float
     shock: bool
     products: list[ProductDay]
+    timeline: list[SlotRecord]
 
 
 class SimulationReport(BaseModel):

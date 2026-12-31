@@ -49,6 +49,7 @@ from clearwise.sim.report import (
     RoundRecord,
     RoundSource,
     SimulationReport,
+    SlotRecord,
 )
 from clearwise.sim.shop import ShopConfig, SimProduct, generate_products, minutes
 
@@ -307,6 +308,7 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
     revenue_reduced = np.zeros(n)
     sold_out_at: list[str | None] = [None] * n
     rounds: list[list[RoundRecord]] = [[] for _ in range(n)]
+    timeline: list[SlotRecord] = []
 
     restock_slot = (
         int(np.searchsorted(demand.slot_starts, minutes(shop.restock_time)))
@@ -317,10 +319,12 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
 
     for slot, slot_start in enumerate(demand.slot_starts):
         now = _at(day, int(slot_start))
+        added = stock.copy() if slot == 0 else np.zeros(n, dtype=int)
         if slot == restock_slot:
             stock += later
             stocked += later
             recorded += later
+            added += later
             if run.ledger is not None and later.any():
                 arriving = np.flatnonzero(later)
                 run.ledger.added([products[j] for j in arriving], later[arriving].tolist(), now)
@@ -358,6 +362,16 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
                     discount[j] = advice.discount
                     price[j] = advice.price
         outcome = demand.serve_slot(conditions, slot, discount, stock)
+        timeline.append(
+            SlotRecord(
+                time=_clock(int(slot_start)),
+                added=added.tolist(),
+                stock=stock.tolist(),
+                discount=discount.tolist(),
+                price=price.tolist(),
+                sold=outcome.sold.tolist(),
+            )
+        )
         stock -= outcome.sold
         sold += outcome.sold
         sold_reduced += np.where(discount > 0, outcome.sold, 0)
@@ -402,6 +416,7 @@ def _run_day(run: _Run, day_index: int, day: date) -> DayReport:
             )
             for j, p in enumerate(products)
         ],
+        timeline=timeline,
     )
 
 
