@@ -1,6 +1,6 @@
 # 0017. Administrators can correct stored data, with an audit trail
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-14
 
 ## Context and problem statement

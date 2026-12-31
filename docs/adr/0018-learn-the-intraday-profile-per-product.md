@@ -1,6 +1,6 @@
 # 0018. Learn each product's intraday profile, as one demand rate per interval of the day
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-16
 
 ## Context and problem statement
