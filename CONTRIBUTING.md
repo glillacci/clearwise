@@ -16,8 +16,10 @@ that cover the area you're changing. Some of the code predates them and describe
 they replace, so check the ADR before building on existing code:
 
 - **Demand and pricing**: [ADR-0008](docs/adr/0008-online-bayesian-demand-learning.md) and
-  [ADR-0009](docs/adr/0009-receding-horizon-dp-with-posterior-sampling.md) replace the overnight
-  `DemandModel` curves and the fallback ladder.
+  [ADR-0009](docs/adr/0009-receding-horizon-dp-with-posterior-sampling.md) are mostly in place, with
+  the intraday profile learned per product
+  ([ADR-0018](docs/adr/0018-learn-the-intraday-profile-per-product.md)). What's missing is marked
+  `TODO(model)` or `TODO(scale)`.
 - **Auth**: [ADR-0012](docs/adr/0012-authentication.md) replaces the development auth stub.
 - **Simulator**: [ADR-0014](docs/adr/0014-simulator-and-benchmarks.md) describes the demand
   simulator in `backend/src/clearwise/sim/`. Develop and check model changes against its
